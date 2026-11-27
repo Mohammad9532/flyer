@@ -58,6 +58,15 @@ function Ornament({ kind, side }) {
   );
 }
 
+// Rough width of a numeric price in ems of the price font: figures are about
+// 0.6em wide, separators 0.28em; the currency is set at half size and the
+// decimals at 0.62 (see .gc-currency and .gc-fraction). Text-only cards use it
+// to fit a long price such as "AED 1,249.50" to a narrow card.
+const figureEms = (text) => Array.from(text).reduce((sum, char) => sum + (/\d/.test(char) ? 0.6 : 0.28), 0);
+const priceEms = (price) => (price.currency ? price.currency.length * 0.32 + 0.1 : 0)
+  + figureEms(price.whole)
+  + (price.fraction ? figureEms(`.${price.fraction}`) * 0.62 : 0);
+
 function Price({ value, options, clickProps }) {
   const price = splitPrice(value, options);
   if (!price.text) return null;
@@ -66,7 +75,7 @@ function Price({ value, options, clickProps }) {
   }
   const currency = price.currency ? <span className="gc-currency">{price.currency}</span> : null;
   return (
-    <span className="gc-price" dir="ltr" {...clickProps}>
+    <span className="gc-price" dir="ltr" style={{ '--price-ems': priceEms(price).toFixed(2) }} {...clickProps}>
       {price.position === 'before' ? currency : null}
       <span className="gc-amount">
         {price.whole}

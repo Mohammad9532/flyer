@@ -2122,6 +2122,11 @@
 
 .flyer-canvas[data-template="poster-clean"] .fc-price {
   --price-size: calc((128 + var(--spare, 0)) * var(--u) * var(--k) * var(--tall));
+}
+
+/* Tighten the figures only: on the price itself the spacing would be inherited
+   by the much smaller currency and unit and squeeze their letters together. */
+.flyer-canvas[data-template="poster-clean"] .fc-amt {
   letter-spacing: -0.02em;
 }
 

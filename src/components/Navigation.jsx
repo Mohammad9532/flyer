@@ -1,5 +1,5 @@
 import { Link, NavLink } from 'react-router-dom';
-import { Grid3x3, LayoutTemplate, RectangleVertical, Scissors, Store } from 'lucide-react';
+import { Grid3x3, LayoutTemplate, Megaphone, RectangleVertical, Scissors, Store } from 'lucide-react';
 import { useBrand } from '../hooks/useBrand.js';
 import { Button } from './ui/Button.jsx';
 
@@ -27,6 +27,11 @@ export default function Navigation() {
             <span className="app-nav__label">{link.label}</span>
           </NavLink>
         ))}
+        {/* Standalone page in public/, outside the router: needs a full page load. */}
+        <a href="/grand-opening-single.html" className="app-nav__link" title="Grand opening flyers">
+          <Megaphone size={16} aria-hidden="true" />
+          <span className="app-nav__label">Grand opening</span>
+        </a>
       </nav>
       <div className="app-header__actions">
         <Button icon={<Store size={16} />} onClick={openSettings} aria-label="Brand settings" title="Store name, logo, currency and other brand settings">

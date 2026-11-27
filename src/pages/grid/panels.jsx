@@ -111,13 +111,14 @@ function PhotoRow({ editor, image, index, total }) {
  * descriptionHint: where the description appears on this kind of sheet.
  * title: what a slot is called ("Product"); copyToAll: offer "Copy to all" with this label.
  * photosHidden: the sheet is not showing photos, so a note replaces the photo controls (photos are kept).
+ *   Pass a string to print that text as the note instead of the product-grid wording.
  */
 export function ProductPanel({ editor, descriptionHint, title = 'Product', copyToAll, photosHidden = false }) {
   const { product, activeIndex, count, multiImage, updateProduct } = editor;
   const empty = isProductEmpty(product);
   const wasIgnored = product.originalPrice.trim() !== '' && !isDiscounted(product.originalPrice, product.price);
   const sliderImage = editor.activeImage || product.images[0] || null;
-  const photoNote = product.images.length
+  const photoNote = typeof photosHidden === 'string' ? photosHidden : product.images.length
     ? 'Photos are hidden on this sheet. This product keeps its photo: set Photos to Show to see it again.'
     : 'Photos are hidden on this sheet. Set Photos to Show to add one.';
 

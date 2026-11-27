@@ -106,7 +106,12 @@ export default function SheetFlyer() {
         <Segmented label="Cut guides" value={doc.showCutGuides} onChange={editor.updateDoc('showCutGuides')} options={CUT_GUIDE_OPTIONS} />
       </SheetPanel>
       <SlotPicker editor={editor} columns={layout.columns} title="Talkers" noun="talker" />
-      <ProductPanel editor={editor} title="Talker" copyToAll={`Copy this talker to all ${layout.perPage}`} />
+      <ProductPanel
+        editor={editor}
+        title="Talker"
+        copyToAll={`Copy this talker to all ${layout.perPage}`}
+        photosHidden={template.noPhoto ? `${template.name} is a text-only price poster, so it has no photo. Pick another template to add one.` : false}
+      />
       <ValidityPanel validity={doc.validity} brand={brand} onChange={editor.updateValidity} subject="talkers" />
       <BrandPanel brand={brand} onEdit={editor.openSettings} />
       <MorePanel actions={editor} />

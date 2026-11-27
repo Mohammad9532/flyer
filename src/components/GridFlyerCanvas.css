@@ -269,8 +269,8 @@
    above it. Small print never drops below 8 pt (10.7 px on A4). */
 .grid-canvas .gc-was {
   flex: 0 0 100%;
-  font-size: max(10.7px, calc(12px * var(--s)));
-  font-weight: 600;
+  font-size: max(11.5px, calc(14.5px * var(--s)));
+  font-weight: 700;
   line-height: 1.25;
   color: var(--grid-muted);
   white-space: nowrap;
@@ -282,16 +282,17 @@
 .grid-canvas .gc-was__text {
   position: relative;
   display: inline-block;
-  padding: 0 0.2em;
+  padding: 0 0.25em;
 }
 
 .grid-canvas .gc-was__strike {
   position: absolute;
   top: 50%;
-  right: 0;
-  left: 0;
-  border-top: max(1.5px, 0.1em) solid var(--gc-strike, currentColor);
-  transform: translateY(-50%) rotate(-5deg);
+  right: -3%;
+  left: -3%;
+  /* Red by default so the crossed old price reads at a glance on every card colour. */
+  border-top: max(2px, 0.14em) solid var(--gc-strike, #e11d2e);
+  transform: translateY(-50%) rotate(-7deg);
   pointer-events: none;
 }
 
@@ -1591,12 +1592,14 @@
 }
 
 .grid-canvas[data-photos='off'] .gc-grid .gc-was {
-  font-size: max(10.7px, calc(8 * var(--u)));
+  font-size: max(11.5px, calc(10 * var(--u)));
   font-weight: 700;
 }
 
+/* A long price (four figures with decimals) is fitted to the card width, with
+   room for a theme's price tag; --price-ems is its estimated width in ems. */
 .grid-canvas[data-photos='off'] .gc-grid .gc-price {
-  font-size: calc(19 * var(--u));
+  font-size: min(calc(19 * var(--u)), calc(74cqw / var(--price-ems, 3)));
 }
 
 .grid-canvas[data-photos='off'] .gc-grid .gc-price--text {
@@ -1728,7 +1731,7 @@
 
 .grid-canvas[data-layout^='list'] .gc-grid .gc-was {
   flex: 0 0 auto;
-  font-size: max(10.7px, calc(14 * var(--u)));
+  font-size: max(11.5px, calc(16 * var(--u)));
 }
 
 .grid-canvas[data-layout='list-1x12'] .gc-grid .gc-was {
@@ -1780,4 +1783,13 @@
 
 .grid-canvas[data-theme='elegant'] .gc-grid .gc-cell.gc-cell--empty {
   background: var(--grid-bg);
+}
+
+/* Brighter strike on dark cards, where the default red would be too dull. */
+.grid-canvas[data-theme='dark'],
+.grid-canvas[data-theme='luxury'],
+.grid-canvas[data-theme='neon'],
+.grid-canvas[data-theme='ramadan'],
+.grid-canvas[data-theme='ramadan-lantern'] {
+  --gc-strike: #ff4d5e;
 }
