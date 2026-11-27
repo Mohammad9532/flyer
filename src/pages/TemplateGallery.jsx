@@ -59,7 +59,8 @@ export default function TemplateGallery() {
         <p className="page__lead">
           Every design, drawn live with sample products and your brand settings. Pick one to open it
           in the editor; your current text and photos are kept. Single-flyer designs also work on a
-          talker sheet: 3 or 4 shelf talkers that fill one A4 page.
+          talker sheet: 3 or 4 shelf talkers that fill one A4 page. Price posters are text-only
+          designs for A4 with the old price crossed out: picking one switches the paper to A4.
         </p>
 
         <div className="gallery-toolbar">

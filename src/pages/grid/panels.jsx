@@ -110,12 +110,16 @@ function PhotoRow({ editor, image, index, total }) {
  * the slot actions (move, duplicate, clear, delete).
  * descriptionHint: where the description appears on this kind of sheet.
  * title: what a slot is called ("Product"); copyToAll: offer "Copy to all" with this label.
+ * photosHidden: the sheet is not showing photos, so a note replaces the photo controls (photos are kept).
  */
-export function ProductPanel({ editor, descriptionHint, title = 'Product', copyToAll }) {
+export function ProductPanel({ editor, descriptionHint, title = 'Product', copyToAll, photosHidden = false }) {
   const { product, activeIndex, count, multiImage, updateProduct } = editor;
   const empty = isProductEmpty(product);
   const wasIgnored = product.originalPrice.trim() !== '' && !isDiscounted(product.originalPrice, product.price);
   const sliderImage = editor.activeImage || product.images[0] || null;
+  const photoNote = product.images.length
+    ? 'Photos are hidden on this sheet. This product keeps its photo: set Photos to Show to see it again.'
+    : 'Photos are hidden on this sheet. Set Photos to Show to add one.';
 
   return (
     <section className="panel">
@@ -163,7 +167,9 @@ export function ProductPanel({ editor, descriptionHint, title = 'Product', copyT
       <TextField label="Unit" value={product.unit} onChange={updateProduct('unit')} placeholder="e.g. / kg, each, 500 g" maxLength={24} {...fieldProps('unit')} />
       <BadgeField value={product.badge} onChange={updateProduct('badge')} price={product.price} originalPrice={product.originalPrice} />
 
-      <FieldGroup label={multiImage ? 'Photos' : 'Photo'}>
+      {photosHidden ? <p className="form-note">{photoNote}</p> : (
+        <>
+          <FieldGroup label={multiImage ? 'Photos' : 'Photo'}>
         {product.images.length ? (
           <ul className="gf-photos">
             {product.images.map((image, index) => (
@@ -193,6 +199,8 @@ export function ProductPanel({ editor, descriptionHint, title = 'Product', copyT
           {multiImage ? 'Add photos' : product.images.length ? 'Replace photo' : 'Add photo'}
         </Button>
       </div>
+        </>
+      )}
     </section>
   );
 }

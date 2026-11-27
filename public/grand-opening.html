@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Grand Opening Flyer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;600;800;900&display=swap" rel="stylesheet">
+<style>
+  @page { size: A4 portrait; margin: 0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #1a1d24; font-family: Inter, Arial, sans-serif; color: #14171f; }
+  .bar { display: flex; gap: 12px; align-items: center; justify-content: center; padding: 12px; color: #cfd3dc; font-size: 14px; }
+  .bar button { background: #16a34a; color: #fff; border: 0; border-radius: 8px; padding: 10px 18px; font: 700 14px Inter, sans-serif; cursor: pointer; }
+  .page { width: 210mm; height: 297mm; margin: 0 auto 24px; background: #fff; position: relative; overflow: hidden; display: flex; flex-direction: column; }
+  [contenteditable]:hover { outline: 1px dashed rgba(0,0,0,.35); outline-offset: 3px; }
+  [contenteditable]:focus { outline: 2px solid #2563eb; outline-offset: 3px; }
+
+  .top { background: #d81e2c; color: #fff; padding: 12mm 14mm 20mm; text-align: center; position: relative; }
+  .top::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 12mm; background: #fff; clip-path: polygon(0 100%, 50% 0, 100% 100%); }
+  .store { font-weight: 900; font-size: 22pt; letter-spacing: .04em; text-transform: uppercase; }
+  .tag { display: inline-block; margin-top: 5mm; background: #ffd400; color: #14171f; font-weight: 900; font-size: 15pt; letter-spacing: .18em; padding: 2.5mm 8mm; border-radius: 99px; text-transform: uppercase; }
+  .headline { font-family: Anton, Impact, sans-serif; font-size: 96pt; line-height: .95; margin-top: 7mm; text-transform: uppercase; letter-spacing: .01em; }
+  .headline span { color: #ffd400; display: block; }
+
+  .mid { flex: 1; padding: 6mm 14mm 0; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: space-evenly; }
+  .sub { font-size: 20pt; font-weight: 800; }
+  .date { border: 1.2mm solid #14171f; border-radius: 5mm; padding: 6mm 14mm; }
+  .date small { display: block; font-size: 12pt; font-weight: 800; letter-spacing: .2em; text-transform: uppercase; color: #d81e2c; }
+  .date b { display: block; font-family: Anton, Impact, sans-serif; font-weight: 400; font-size: 46pt; line-height: 1.1; text-transform: uppercase; }
+  .date i { display: block; font-style: normal; font-size: 15pt; font-weight: 700; }
+  .offers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5mm; width: 100%; }
+  .offer { background: #ffd400; border-radius: 4mm; padding: 6mm 3mm; }
+  .offer b { display: block; font-family: Anton, Impact, sans-serif; font-weight: 400; font-size: 30pt; line-height: 1; color: #d81e2c; text-transform: uppercase; }
+  .offer span { display: block; margin-top: 2mm; font-size: 11.5pt; font-weight: 800; text-transform: uppercase; }
+
+  .foot { background: #14171f; color: #fff; padding: 8mm 14mm; display: flex; justify-content: space-between; align-items: center; gap: 8mm; margin-top: 6mm; }
+  .foot .addr { font-size: 13pt; font-weight: 700; line-height: 1.4; }
+  .foot .addr small { display: block; font-size: 10pt; font-weight: 400; opacity: .8; }
+  .foot .call { text-align: right; font-size: 11pt; font-weight: 600; white-space: nowrap; }
+  .foot .call b { display: block; font-size: 18pt; color: #ffd400; font-weight: 900; }
+
+  @media print { body { background: #fff; } .bar { display: none; } .page { margin: 0; } [contenteditable] { outline: 0 !important; } * { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+  @media screen and (max-width: 820px) { .page { zoom: .45; } }
+</style>
+</head>
+<body>
+<div class="bar">Click any text to edit it. <button onclick="window.print()">Print / Save as PDF (A4)</button></div>
+<div class="page">
+  <div class="top">
+    <div class="store" contenteditable="true">Your Supermarket Name</div>
+    <div class="tag" contenteditable="true">Now Open</div>
+    <div class="headline" contenteditable="true">Grand <span>Opening</span></div>
+  </div>
+  <div class="mid">
+    <div class="sub" contenteditable="true">Your new neighbourhood supermarket is here!</div>
+    <div class="date">
+      <small contenteditable="true">Opening day</small>
+      <b contenteditable="true">Friday 4 December</b>
+      <i contenteditable="true">Doors open 9:00 AM · Open daily 7 AM – 12 AM</i>
+    </div>
+    <div class="offers">
+      <div class="offer"><b contenteditable="true">Up to 50% off</b><span contenteditable="true">Opening week deals</span></div>
+      <div class="offer"><b contenteditable="true">Free gift</b><span contenteditable="true">First 100 customers</span></div>
+      <div class="offer"><b contenteditable="true">Fresh daily</b><span contenteditable="true">Fruit, veg &amp; bakery</span></div>
+    </div>
+  </div>
+  <div class="foot">
+    <div class="addr" contenteditable="true">Shop 1, Street Name, Area, City<small>Free parking · Home delivery available</small></div>
+    <div class="call"><span contenteditable="true">Call / WhatsApp</span><b contenteditable="true">+971 00 000 0000</b></div>
+  </div>
+</div>
+</body>
+</html>

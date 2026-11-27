@@ -271,9 +271,28 @@
   flex: 0 0 100%;
   font-size: max(10.7px, calc(12px * var(--s)));
   font-weight: 600;
+  line-height: 1.25;
   color: var(--grid-muted);
-  text-decoration: line-through;
   white-space: nowrap;
+}
+
+/* The strike is a bordered element, not text-decoration: it is identical in
+   the editor, the exported image and print (borders print without
+   "background graphics"). */
+.grid-canvas .gc-was__text {
+  position: relative;
+  display: inline-block;
+  padding: 0 0.2em;
+}
+
+.grid-canvas .gc-was__strike {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: 0;
+  border-top: max(1.5px, 0.1em) solid var(--gc-strike, currentColor);
+  transform: translateY(-50%) rotate(-5deg);
+  pointer-events: none;
 }
 
 .grid-canvas .gc-unit {
@@ -1530,6 +1549,221 @@
   border-radius: 0 999px 999px 0;
   inset-inline-start: 0;
 }
+
+/* ====================================================================
+   Photos hidden: text-only price cards and price lists
+   Every cell is a size container; type is sized from the cell (--u is about
+   1% of it), so it grows into the space the photo left in every layout.
+   Selectors carry .gc-grid to outrank the per-theme rules above.
+   ==================================================================== */
+
+.grid-canvas[data-photos='off'] .gc-grid .gc-cell {
+  container-type: size;
+  justify-content: center;
+}
+
+.grid-canvas[data-photos='off'] .gc-grid .gc-info {
+  --u: min(1cqw, 1cqh);
+  flex: 1 1 auto;
+  justify-content: center;
+  gap: calc(2.4 * var(--u));
+  min-height: 0;
+  padding-top: 0;
+}
+
+.grid-canvas[data-photos='off'] .gc-grid .gc-name {
+  font-size: calc(9.2 * var(--u));
+  line-height: 1.18;
+}
+
+.grid-canvas[data-photos='off'][data-layout='3x3'] .gc-grid .gc-name,
+.grid-canvas[data-photos='off'][data-layout='4x4'] .gc-grid .gc-name {
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+.grid-canvas[data-photos='off'] .gc-grid .gc-desc {
+  font-size: max(10.7px, calc(5.4 * var(--u)));
+}
+
+.grid-canvas[data-photos='off'] .gc-grid .gc-pricing {
+  gap: 0 calc(3 * var(--u));
+}
+
+.grid-canvas[data-photos='off'] .gc-grid .gc-was {
+  font-size: max(10.7px, calc(8 * var(--u)));
+  font-weight: 700;
+}
+
+.grid-canvas[data-photos='off'] .gc-grid .gc-price {
+  font-size: calc(19 * var(--u));
+}
+
+.grid-canvas[data-photos='off'] .gc-grid .gc-price--text {
+  font-size: calc(9.5 * var(--u));
+}
+
+.grid-canvas[data-photos='off'] .gc-grid .gc-unit {
+  font-size: max(10.7px, calc(6 * var(--u)));
+}
+
+/* Badge / saving chip: in the flow above the name, one plain shape in every theme. */
+.grid-canvas[data-photos='off'] .gc-grid .gc-badge {
+  position: static;
+  display: block;
+  flex-shrink: 0;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  margin: 0;
+  padding: calc(1.1 * var(--u)) calc(3.6 * var(--u));
+  border-radius: min(var(--gc-radius), 999px);
+  font-size: max(10px, calc(5.2 * var(--u)));
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  clip-path: none;
+  transform: none;
+}
+
+/* Editor only: an empty text slot shows a dashed outline with its number. */
+.grid-canvas[data-photos='off'] .gc-grid .gc-placeholder {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px dashed rgba(127, 127, 127, 0.6);
+  border-radius: inherit;
+}
+
+/* ---------- price lists: one row per product, name … was … now ---------- */
+
+.grid-canvas[data-layout^='list'] { --s: 0.8; }
+
+.grid-canvas[data-layout='list-2x8'] .gc-grid { gap: 8px 14px; }
+.grid-canvas[data-layout='list-1x12'] .gc-grid { gap: 6px; }
+.grid-canvas[data-theme='elegant'][data-layout^='list'] .gc-grid { gap: 1px; }
+
+.grid-canvas[data-layout^='list'] .gc-grid .gc-cell {
+  padding: 0;
+  border-radius: min(var(--gc-radius), 10px);
+}
+
+.grid-canvas .gc-row__body {
+  --u: min(1cqh, 0.29cqw);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 calc(12 * var(--u));
+  height: 100%;
+  padding: 0 14px;
+  text-align: start;
+}
+
+.grid-canvas[data-layout='list-1x12'] .gc-row__body {
+  --u: min(1cqh, 0.094cqw);
+  gap: 0 calc(24 * var(--u));
+  padding: 0 18px;
+}
+
+.grid-canvas .gc-row__main {
+  display: flex;
+  flex-direction: column;
+  gap: calc(3 * var(--u));
+  min-width: 0;
+}
+
+.grid-canvas[data-layout^='list'] .gc-grid .gc-name {
+  font-size: calc(15.5 * var(--u));
+  line-height: 1.15;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+.grid-canvas[data-layout='list-1x12'] .gc-grid .gc-name {
+  font-size: calc(25 * var(--u));
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.grid-canvas .gc-row__meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.grid-canvas[data-layout^='list'] .gc-grid .gc-unit {
+  flex-shrink: 0;
+  font-size: max(10.7px, calc(11.5 * var(--u)));
+  white-space: nowrap;
+}
+
+.grid-canvas[data-layout='list-1x12'] .gc-grid .gc-unit {
+  font-size: max(10.7px, calc(17 * var(--u)));
+}
+
+.grid-canvas[data-layout^='list'] .gc-grid .gc-badge {
+  flex-shrink: 1;
+  min-width: 0;
+  padding: 1px 8px;
+  font-size: 10px;
+}
+
+.grid-canvas .gc-row__prices {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: calc(1 * var(--u));
+}
+
+.grid-canvas[data-layout='list-1x12'] .gc-row__prices {
+  flex-direction: row;
+  align-items: center;
+  gap: calc(26 * var(--u));
+}
+
+.grid-canvas[data-layout^='list'] .gc-grid .gc-was {
+  flex: 0 0 auto;
+  font-size: max(10.7px, calc(14 * var(--u)));
+}
+
+.grid-canvas[data-layout='list-1x12'] .gc-grid .gc-was {
+  font-size: calc(25 * var(--u));
+}
+
+.grid-canvas[data-layout^='list'] .gc-grid .gc-price {
+  font-size: calc(27 * var(--u));
+}
+
+.grid-canvas[data-layout='list-1x12'] .gc-grid .gc-price {
+  font-size: calc(43 * var(--u));
+}
+
+.grid-canvas[data-layout^='list'] .gc-grid .gc-price--text {
+  max-width: 40cqw;
+  font-size: calc(16 * var(--u));
+  text-align: end;
+}
+
+.grid-canvas[data-layout='list-1x12'] .gc-grid .gc-price--text {
+  font-size: calc(26 * var(--u));
+}
+
+/* Minimal has no cards: rows are separated by a hairline instead. */
+.grid-canvas[data-theme='minimal'][data-layout^='list'] .gc-grid .gc-cell {
+  border-bottom: 1px solid #cfcfcf;
+}
+
+.grid-canvas[data-theme='minimal'][data-layout^='list'] .gc-row__body {
+  padding: 0;
+}
+
+.grid-canvas[data-theme='minimal'][data-layout='list-1x12'] .gc-grid { gap: 4px; }
+.grid-canvas[data-theme='minimal'][data-layout='list-2x8'] .gc-grid { gap: 8px 28px; }
 
 /* ---------- empty slots: no card at all, in every theme (keep last) ---------- */
 

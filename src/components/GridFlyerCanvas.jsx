@@ -4,9 +4,9 @@ import { cx } from '../lib/cx.js';
 import { fontFamily } from '../lib/fonts.js';
 import { imageStyle } from '../lib/image.js';
 import { A4_SHEET } from '../lib/paper.js';
-import { formatPrice, isDiscounted, priceOptions, splitPrice } from '../lib/price.js';
+import { autoBadge, formatPrice, isDiscounted, priceOptions, splitPrice } from '../lib/price.js';
 import { formatValidity } from '../lib/validity.js';
-import { SAMPLE_GRID, getGridLayout, gridThemeVars, isProductEmpty, resolveGridThemeId } from '../templates/index.js';
+import { SAMPLE_GRID, getGridLayout, gridThemeVars, isProductEmpty, resolveGridLayoutId, resolveGridThemeId } from '../templates/index.js';
 import './GridFlyerCanvas.css';
 
 const ORNAMENT_PATHS = {
@@ -77,6 +77,22 @@ function Price({ value, options, clickProps }) {
   );
 }
 
+/**
+ * The was-price, crossed out. The stroke is an element with a border, not
+ * text-decoration, so it is the same in the editor, the exported image and
+ * print (borders print even when "background graphics" is off).
+ */
+function WasPrice({ text, clickProps }) {
+  return (
+    <span className="gc-was" dir="ltr" {...clickProps}>
+      <span className="gc-was__text">
+        {text}
+        <span className="gc-was__strike" aria-hidden="true" />
+      </span>
+    </span>
+  );
+}
+
 const activate = (handler) => (event) => {
   if (event.key !== 'Enter' && event.key !== ' ') return;
   event.preventDefault();
@@ -98,7 +114,9 @@ export default function GridFlyerCanvas({
   onFieldClick,
 }) {
   const theme = resolveGridThemeId(data.theme);
-  const layout = getGridLayout(data.layout);
+  const showPhotos = data.showPhotos !== false;
+  const layout = getGridLayout(resolveGridLayoutId(data.layout, showPhotos));
+  const list = Boolean(layout.list);
   const products = (data.products || []).slice(0, layout.columns * layout.rows);
   const options = priceOptions(brand);
   const headline = (data.headline || '').trim();
@@ -131,6 +149,7 @@ export default function GridFlyerCanvas({
       className="grid-canvas"
       data-theme={theme}
       data-layout={layout.id}
+      data-photos={showPhotos ? undefined : 'off'}
       data-interactive={interactive ? '' : undefined}
       dir={brand.direction === 'rtl' ? 'rtl' : 'ltr'}
       style={{
@@ -180,30 +199,64 @@ export default function GridFlyerCanvas({
             onKeyDown: activate(select),
           } : null;
 
-          return (
-            <article key={product.id || index} className={cx('gc-cell', empty && 'gc-cell--empty', badge && 'gc-cell--badged')} {...cellProps}>
-              {badge ? <span className="gc-badge" dir="auto" {...productField('badge', index)}>{badge}</span> : null}
-              <div className="gc-image flyer-image-slot" data-image-slot="">
-                {image ? <img src={image.src} style={imageStyle(image)} alt="" draggable={false} /> : null}
-                {!image && interactive ? <EmptyImagePlaceholder compact onClick={() => onRequestImage?.(index)} /> : null}
-              </div>
-              {empty ? null : (
-                <div className="gc-info">
-                  {name ? <h2 className="gc-name" dir="auto" {...productField('productName', index)}>{name}</h2> : null}
-                  {description ? <p className="gc-desc" dir="auto" {...productField('description', index)}>{description}</p> : null}
-                  {hasPrice ? (
-                    <div className="gc-pricing">
-                      {was ? <span className="gc-was" dir="ltr" {...productField('originalPrice', index)}>{was}</span> : null}
-                      <Price value={product.price} options={options} clickProps={productField('price', index)} />
-                      {unit ? <span className="gc-unit" dir="auto" {...productField('unit', index)}>{unit}</span> : null}
-                    </div>
-                  ) : null}
-                </div>
-              )}
+          // Text-only sheets work out the saving themselves when no badge was typed.
+          const chip = showPhotos ? badge : badge || autoBadge(product.originalPrice, product.price);
+          const badgeNode = chip ? <span className="gc-badge" dir="auto" {...productField('badge', index)}>{chip}</span> : null;
+          const nameNode = name ? <h2 className="gc-name" dir="auto" {...productField('productName', index)}>{name}</h2> : null;
+          const wasNode = was ? <WasPrice text={was} clickProps={productField('originalPrice', index)} /> : null;
+          const priceNode = <Price value={product.price} options={options} clickProps={productField('price', index)} />;
+          const unitNode = unit ? <span className="gc-unit" dir="auto" {...productField('unit', index)}>{unit}</span> : null;
+          const chrome = (
+            <>
               {empty && interactive ? (
                 <span className="gc-placeholder" data-export-ignore="">Product {index + 1}</span>
               ) : null}
               {interactive && index === activeIndex ? <span className="gc-selection" data-export-ignore="" /> : null}
+            </>
+          );
+          const cellClass = cx('gc-cell', empty && 'gc-cell--empty', chip && showPhotos && 'gc-cell--badged');
+
+          if (list) {
+            return (
+              <article key={product.id || index} className={cx(cellClass, 'gc-row')} {...cellProps}>
+                {empty ? null : (
+                  <div className="gc-row__body">
+                    <div className="gc-row__main">
+                      {nameNode}
+                      {unitNode || badgeNode ? <div className="gc-row__meta">{unitNode}{badgeNode}</div> : null}
+                    </div>
+                    {hasPrice ? <div className="gc-row__prices">{wasNode}{priceNode}</div> : null}
+                  </div>
+                )}
+                {chrome}
+              </article>
+            );
+          }
+
+          return (
+            <article key={product.id || index} className={cellClass} {...cellProps}>
+              {showPhotos ? badgeNode : null}
+              {showPhotos ? (
+                <div className="gc-image flyer-image-slot" data-image-slot="">
+                  {image ? <img src={image.src} style={imageStyle(image)} alt="" draggable={false} /> : null}
+                  {!image && interactive ? <EmptyImagePlaceholder compact onClick={() => onRequestImage?.(index)} /> : null}
+                </div>
+              ) : null}
+              {empty ? null : (
+                <div className="gc-info">
+                  {showPhotos ? null : badgeNode}
+                  {nameNode}
+                  {description ? <p className="gc-desc" dir="auto" {...productField('description', index)}>{description}</p> : null}
+                  {hasPrice ? (
+                    <div className="gc-pricing">
+                      {wasNode}
+                      {priceNode}
+                      {unitNode}
+                    </div>
+                  ) : null}
+                </div>
+              )}
+              {chrome}
             </article>
           );
         })}

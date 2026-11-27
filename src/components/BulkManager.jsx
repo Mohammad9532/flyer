@@ -12,7 +12,7 @@ import { DEFAULT_EXPORT, buildFilename, renderNode, safeFilename, zipAndDownload
 import { IMAGE_ACCEPT, createImage, readImageFiles, uid } from '../lib/image.js';
 import { getPaperSize } from '../lib/paper.js';
 import { formatPrice, priceOptions } from '../lib/price.js';
-import { DEFAULT_FLYER, PRODUCT_FIELDS, createProduct } from '../templates/index.js';
+import { DEFAULT_FLYER, PRODUCT_FIELDS, createProduct, isNoPhotoTemplate } from '../templates/index.js';
 import './BulkManager.css';
 
 const CSV_ACCEPT = '.csv,text/csv';
@@ -120,6 +120,8 @@ export default function BulkManager({ open, onClose, mode = 'single', slots = 16
   const fill = mode === 'fill';
   const busy = job !== null || reading;
   const baseFlyer = flyer || DEFAULT_FLYER;
+  // A text-only template (price poster) draws no photo, so a product without one is complete.
+  const noPhoto = !fill && isNoPhotoTemplate(baseFlyer.template);
   const paper = getPaperSize(baseFlyer.paperSize, baseFlyer.orientation);
   const options = priceOptions(brand);
 
@@ -127,7 +129,7 @@ export default function BulkManager({ open, onClose, mode = 'single', slots = 16
   const unusedPhotos = photos.filter((photo) => !usedPhotoIds.has(photo.id));
   const cleanTargets = photos.filter((photo) => usedPhotoIds.has(photo.id) && !cleaned[photo.id]);
   const withPhoto = queue.filter((entry) => entry.photo).length;
-  const needAttention = queue.filter((entry) => entry.issues.length || entry.missingFile || entry.error).length;
+  const needAttention = queue.filter((entry) => entry.issues.length || (entry.missingFile && !noPhoto) || entry.error).length;
   const fillCount = Math.min(queue.length, slots);
 
   const toProduct = (entry) => createProduct({ ...rowFields(entry.row), images: entry.src ? [createImage(entry.src)] : [] });
@@ -382,7 +384,9 @@ export default function BulkManager({ open, onClose, mode = 'single', slots = 16
       <p className="form-note bulk-footnote">
         {fill && queue.length > slots
           ? `This layout holds ${plural(slots, noun)}: the first ${slots} of ${queue.length} products will be used.`
-          : 'Products without a photo are included. Photos stay in this browser.'}
+          : noPhoto
+            ? 'The chosen template is text-only: photos are not needed and are not printed.'
+            : 'Products without a photo are included. Photos stay in this browser.'}
       </p>
       <Button onClick={onClose}>Close</Button>
       {fill ? (
@@ -495,7 +499,7 @@ export default function BulkManager({ open, onClose, mode = 'single', slots = 16
               <h3 className="bulk-section__title" id="bulk-step-review">2. Review</h3>
               {queue.length ? (
                 <span className="bulk-summary">
-                  {plural(queue.length, 'product')} · {withPhoto} with a photo
+                  {plural(queue.length, 'product')}{noPhoto ? ' · text-only template, no photos needed' : ` · ${withPhoto} with a photo`}
                   {needAttention ? ` · ${needAttention} to check` : ''}
                 </span>
               ) : null}
@@ -552,8 +556,8 @@ export default function BulkManager({ open, onClose, mode = 'single', slots = 16
                           ) : null}
                           {!entry.cleaning && entry.isCleaned ? <span className="chip chip--success">Background removed</span> : null}
                           {!entry.cleaning && entry.photo && !entry.isCleaned ? <span className="chip chip--success" title={entry.photo.name}>Photo matched</span> : null}
-                          {entry.missingFile ? <span className="chip chip--danger">Photo “{entry.missingFile}” not found</span> : null}
-                          {!entry.photo && !entry.missingFile ? <span className="chip">No photo</span> : null}
+                          {entry.missingFile && !noPhoto ? <span className="chip chip--danger">Photo “{entry.missingFile}” not found</span> : null}
+                          {!entry.photo && !entry.missingFile && !noPhoto ? <span className="chip">No photo</span> : null}
                           {entry.issues.map((issue) => <span key={issue} className="chip chip--warning">{issue}</span>)}
                           {entry.error ? <span className="chip chip--danger">Background removal failed</span> : null}
                         </div>

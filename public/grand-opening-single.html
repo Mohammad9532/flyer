@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Grand Opening Single Item Flyer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;600;800;900&display=swap" rel="stylesheet">
+<style>
+  @page { size: A4 portrait; margin: 0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #1a1d24; font-family: Inter, Arial, sans-serif; color: #14171f; }
+  .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; padding: 12px; color: #cfd3dc; font-size: 14px; }
+  .bar button { background: #2b303b; color: #fff; border: 0; border-radius: 8px; padding: 9px 14px; font: 700 13px Inter, sans-serif; cursor: pointer; }
+  .bar button.go { background: #16a34a; }
+  .bar label { display: inline-flex; align-items: center; gap: 6px; }
+  .bar input { width: 64px; background: #2b303b; color: #fff; border: 1px solid #4a5160; border-radius: 8px; padding: 8px; font: 700 13px Inter, sans-serif; text-align: center; }
+  .msg { flex-basis: 100%; text-align: center; color: #ffd400; font-weight: 700; min-height: 1.2em; }
+  .page { width: 210mm; height: 297mm; margin: 0 auto 24px; background: #fff; overflow: hidden; display: flex; flex-direction: column; }
+  [contenteditable]:hover { outline: 1px dashed rgba(0,0,0,.35); outline-offset: 2px; }
+  [contenteditable]:focus { outline: 2px solid #2563eb; outline-offset: 2px; }
+
+  .top { background: #d81e2c; color: #fff; padding: 9mm 12mm 8mm; text-align: center; }
+  .store { font-weight: 900; font-size: 18pt; letter-spacing: .05em; text-transform: uppercase; }
+  .headline { font-family: Anton, Impact, sans-serif; font-size: 70pt; line-height: 1; margin-top: 2mm; text-transform: uppercase; }
+  .headline span { color: #ffd400; }
+  .tag { display: inline-block; margin-top: 3.5mm; background: #ffd400; color: #14171f; font-weight: 900; font-size: 22pt; letter-spacing: .08em; padding: 2.6mm 10mm; border-radius: 99px; text-transform: uppercase; }
+
+  .mid { flex: 1; min-height: 0; padding: 5mm 12mm 4mm; display: flex; flex-direction: column; align-items: center; justify-content: space-evenly; text-align: center; }
+  .name { font-weight: 900; font-size: 44pt; line-height: 1.05; text-transform: uppercase; max-width: 100%; overflow-wrap: anywhere; }
+  .desc { font-size: 16pt; font-weight: 600; color: #444a57; margin-top: 2mm; }
+
+  /* Old price: its own panel, large, struck through with a thick red bar */
+  .wasrow { display: flex; align-items: center; justify-content: center; gap: 9mm; }
+  .wasbox { background: #f1f2f5; border: .8mm dashed #8d93a1; border-radius: 6mm; padding: 3.5mm 13mm 3mm; }
+  .waslabel { font-size: 13pt; font-weight: 900; letter-spacing: .3em; text-transform: uppercase; color: #555b68; }
+  .strike { position: relative; display: inline-flex; align-items: baseline; gap: 3mm; color: #2b2f3a; white-space: nowrap; }
+  .strike i { font-style: normal; font-size: 24pt; font-weight: 900; }
+  .strike b { font-family: Anton, Impact, sans-serif; font-weight: 400; font-size: 76pt; line-height: 1.08; min-width: .8em; }
+  .strike b:empty::before { content: "0.00"; color: #b3b8c3; }
+  .strike::after { content: ""; position: absolute; left: -6%; right: -6%; top: 50%; height: 0; border-top: 2.6mm solid #d81e2c; border-radius: 2mm; margin-top: -1.3mm; transform: rotate(-9deg); box-shadow: 0 0 0 .8mm #f1f2f5; }
+  .wasbox.empty { opacity: .5; }
+  .wasbox.empty .strike::after { display: none; }
+  .save { width: 42mm; height: 42mm; flex: none; border-radius: 50%; background: #ffd400; border: 1.1mm solid #14171f; color: #14171f; display: flex; flex-direction: column; align-items: center; justify-content: center; transform: rotate(-10deg); font-family: Anton, Impact, sans-serif; line-height: 1; }
+  .save small { font-size: 17pt; letter-spacing: .08em; }
+  .save b { font-weight: 400; font-size: 44pt; margin-top: 1mm; }
+  .save:empty { display: none; }
+
+  .nowwrap { width: 100%; }
+  .nowlabel { display: inline-block; background: #d81e2c; color: #fff; font-size: 16pt; font-weight: 900; letter-spacing: .3em; text-transform: uppercase; padding: 1.6mm 7mm 1.6mm 8mm; border-radius: 99px; }
+  .now { width: 100%; display: flex; align-items: baseline; justify-content: center; gap: 4mm; white-space: nowrap; overflow: hidden; color: #d81e2c; line-height: 1; }
+  .now i { font-style: normal; font-size: 34pt; font-weight: 900; }
+  .now b { font-family: Anton, Impact, sans-serif; font-weight: 400; font-size: 180pt; line-height: 1.04; min-width: .8em; }
+  .valid { border: .8mm solid #14171f; border-radius: 99px; padding: 2.2mm 9mm; font-size: 13.5pt; font-weight: 800; }
+
+  .foot { background: #14171f; color: #fff; padding: 6mm 12mm; display: flex; justify-content: space-between; align-items: center; gap: 8mm; }
+  .foot .addr { font-size: 12.5pt; font-weight: 700; line-height: 1.35; }
+  .foot .addr small { display: block; font-size: 9.5pt; font-weight: 400; opacity: .85; }
+  .foot .call { text-align: right; font-size: 10pt; font-weight: 600; white-space: nowrap; }
+  .foot .call b { display: block; font-size: 17pt; color: #ffd400; font-weight: 900; }
+
+  @media print {
+    body { background: #fff; } .bar { display: none; } .page { margin: 0; }
+    [contenteditable] { outline: 0 !important; }
+    .wasbox.empty { display: none; }
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+  @media screen and (max-width: 820px) { .page { zoom: .45; } }
+</style>
+</head>
+<body>
+<div class="bar">
+  Click any text on the flyer to edit it.
+  <label>Currency <input id="cur" value="AED" maxlength="5"></label>
+  <button onclick="resetAll()">Reset</button>
+  <button class="go" onclick="window.print()">Print / Save as PDF (A4)</button>
+  <div class="msg" id="msg"></div>
+</div>
+<div class="page" id="page">
+  <div class="top">
+    <div class="store" data-k="store" contenteditable="true">Your Supermarket Name</div>
+    <div class="headline" data-k="headline" contenteditable="true">Grand <span>Opening</span></div>
+    <div class="tag" data-k="tag" contenteditable="true">Save up to 70%</div>
+  </div>
+  <div class="mid" id="mid">
+    <div>
+      <div class="name" id="name" data-k="name" contenteditable="true">Basmati Rice</div>
+      <div class="desc" data-k="desc" contenteditable="true">Premium long grain · 5 kg bag</div>
+    </div>
+    <div class="wasrow">
+      <div class="wasbox" id="wasbox">
+        <div class="waslabel" data-k="waslabel" contenteditable="true">Old price</div>
+        <div><span class="strike"><i class="cur">AED</i><b id="w" data-k="was" contenteditable="true">32.00</b></span></div>
+      </div>
+      <div class="save" id="save"></div>
+    </div>
+    <div class="nowwrap">
+      <div class="nowlabel" data-k="nowlabel" contenteditable="true">Now only</div>
+      <div class="now" id="now"><i class="cur">AED</i><b id="n" data-k="now" contenteditable="true">24.95</b></div>
+    </div>
+    <div class="valid" data-k="valid" contenteditable="true">Offer valid 4 – 10 December · While stocks last</div>
+  </div>
+  <div class="foot">
+    <div class="addr" data-k="addr" contenteditable="true">Shop 1, Street Name, Area, City<small>Free parking · Home delivery available</small></div>
+    <div class="call"><span data-k="calllabel" contenteditable="true">Call / WhatsApp</span><b data-k="phone" contenteditable="true">+971 00 000 0000</b></div>
+  </div>
+</div>
+<script>
+  var KEY = 'grand-opening-single-v2';
+  var OLD_KEY = 'grand-opening-single-v1';
+  var page = document.getElementById('page');
+  function $(id) { return document.getElementById(id); }
+  function each(sel, fn) { Array.prototype.forEach.call(page.querySelectorAll(sel), fn); }
+  function num(el) { return parseFloat(String(el.textContent).replace(/,/g, '')); }
+
+  function fit() {
+    var name = $('name'), ns = 44;
+    name.style.fontSize = ns + 'pt';
+    while (name.offsetHeight > 180 && ns > 22) { ns -= 2; name.style.fontSize = ns + 'pt'; }
+    var now = $('now'), n = $('n'), mid = $('mid'), size = 180;
+    n.style.fontSize = size + 'pt';
+    while ((now.scrollWidth > now.clientWidth || mid.scrollHeight > mid.clientHeight) && size > 60) { size -= 4; n.style.fontSize = size + 'pt'; }
+  }
+
+  function refresh() {
+    var cur = $('cur').value.trim();
+    each('.cur', function (el) { el.textContent = cur; });
+    var wText = $('w').textContent.trim();
+    var w = num($('w')), n = num($('n'));
+    var ok = w > 0 && n > 0 && w > n;
+    $('wasbox').classList.toggle('empty', !wText);
+    $('save').innerHTML = ok ? '<small>SAVE</small><b>' + Math.round((1 - n / w) * 100) + '%</b>' : '';
+    $('msg').textContent = !wText ? 'Old price is empty: click the grey box to type it. An empty old price is left out when printing.'
+      : (ok ? '' : 'The old price is not higher than the new price, so the SAVE tag is hidden.');
+    fit();
+    save();
+  }
+
+  function save() {
+    var d = { cur: $('cur').value, f: {} };
+    each('[data-k]', function (el) { d.f[el.getAttribute('data-k')] = el.innerHTML; });
+    try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) { /* storage unavailable */ }
+  }
+
+  /* Carry over text typed into the first version of this page. */
+  function migrate() {
+    var html = null;
+    try { html = localStorage.getItem(OLD_KEY); } catch (e) { html = null; }
+    if (!html) { return null; }
+    var t = document.createElement('div');
+    t.innerHTML = html;
+    var map = { store: '.store', headline: '.headline', tag: '.tag', name: '#name', desc: '.desc', was: '#w', nowlabel: '.nowlabel', now: '#n', valid: '.valid', addr: '.addr', calllabel: '.call span', phone: '.call b' };
+    var f = {};
+    Object.keys(map).forEach(function (k) { var el = t.querySelector(map[k]); if (el) { f[k] = el.innerHTML; } });
+    if (f.tag && f.tag.trim() === 'Opening offer') { f.tag = 'Save up to 70%'; }
+    if (f.nowlabel && f.nowlabel.trim() === 'NOW ONLY') { f.nowlabel = 'Now only'; }
+    var c = t.querySelector('#now i');
+    return { cur: c ? c.textContent.trim() : 'AED', f: f };
+  }
+
+  function load() {
+    var d = null;
+    try { d = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { d = null; }
+    if (!d) { d = migrate(); }
+    if (!d || !d.f) { return; }
+    each('[data-k]', function (el) { var v = d.f[el.getAttribute('data-k')]; if (typeof v === 'string') { el.innerHTML = v; } });
+    if (d.cur) { $('cur').value = d.cur; }
+  }
+
+  function resetAll() {
+    try { localStorage.removeItem(KEY); localStorage.removeItem(OLD_KEY); } catch (e) { /* ignore */ }
+    location.reload();
+  }
+
+  load();
+  refresh();
+  page.addEventListener('input', refresh);
+  $('cur').addEventListener('input', refresh);
+  if (document.fonts && document.fonts.ready) { document.fonts.ready.then(refresh); }
+  window.addEventListener('load', refresh);
+</script>
+</body>
+</html>

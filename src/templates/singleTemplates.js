@@ -5,10 +5,25 @@
 // defaults: starting text for the editable headline and footer note. They are
 // copied into the flyer when the template is chosen (see applyTemplate in
 // model.js) and the user can change or clear them. No template prints fixed copy.
+// A poster may also give a default badge.
+//
+// noPhoto: the design is text-only (no image slot). Photos of the flyer are kept
+// in the document but not drawn. paperSize: the paper the design is made for;
+// choosing the template switches the flyer to it (see chooseTemplate in model.js).
 
-export const TEMPLATE_CATEGORIES = ['Everyday', 'Promotions', 'Seasonal', 'Ramadan & Eid'];
+export const TEMPLATE_CATEGORIES = ['Price posters', 'Everyday', 'Promotions', 'Seasonal', 'Ramadan & Eid'];
+
+const POSTER = { category: 'Price posters', noPhoto: true, paperSize: 'a4' };
 
 export const SINGLE_TEMPLATES = [
+  // Price posters: text-only A4 designs where the price is the hero and the old price is crossed out
+  { id: 'poster-sale', name: 'Sale Poster', ...POSTER, description: 'Classic red and yellow sale poster. No photo: crossed-out old price, big new price.', defaults: { headline: 'Sale', badge: 'Hot Deal', footerNote: 'Offer ends soon' } },
+  { id: 'poster-clean', name: 'Big Price', ...POSTER, description: 'Clean white poster with a huge price and the old price crossed out. No photo.', defaults: { headline: 'Special Price', badge: '', footerNote: '' } },
+  { id: 'poster-crash', name: 'Price Crash', ...POSTER, description: 'Bold black and yellow poster with warning stripes. No photo.', defaults: { headline: 'Price Crash', badge: 'Lowest Price', footerNote: 'Limited stock' } },
+  { id: 'poster-split', name: 'Was / Now', ...POSTER, description: 'Old price and new price in two panels, one above the other. No photo.', defaults: { headline: 'Price Drop', badge: '', footerNote: 'Limited time only' } },
+  { id: 'poster-premium', name: 'Premium Dark', ...POSTER, description: 'Elegant dark poster with fine gold lines, for premium ranges. No photo.', defaults: { headline: 'Exclusive Offer', badge: '', footerNote: '' } },
+  { id: 'poster-coupon', name: 'Coupon Ticket', ...POSTER, description: 'Ticket with a dashed cut line in your accent colour. No photo.', defaults: { headline: 'Special Deal', badge: 'Limited Offer', footerNote: 'One offer per customer' } },
+
   // Everyday
   { id: 'minimal', name: 'Clean', category: 'Everyday', description: 'White card with the product, name and price. Works for anything.', defaults: { headline: '', footerNote: 'Quality guaranteed' } },
   { id: 'new', name: 'New Arrival', category: 'Everyday', description: 'Bright launch card for products new to the shelf.', defaults: { headline: 'New Arrival', footerNote: 'Now in store' } },
@@ -69,6 +84,11 @@ const renamed = (id) => (typeof id === 'string' && Object.hasOwn(RENAMED_TEMPLAT
 
 export function getSingleTemplate(id) {
   return SINGLE_TEMPLATES.find((template) => template.id === id) || null;
+}
+
+/** True when the template is text-only: it draws no photo and needs none. Accepts renamed ids. */
+export function isNoPhotoTemplate(id) {
+  return Boolean(getSingleTemplate(renamed(id)?.id || id)?.noPhoto);
 }
 
 /** True for a listed id and for an id that was renamed (old links and saved flyers keep working). */

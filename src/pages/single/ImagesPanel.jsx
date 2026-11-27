@@ -7,6 +7,8 @@ import { IMAGE_ACCEPT, IMAGE_SCALE_MAX, IMAGE_SCALE_MIN } from '../../lib/image.
  * Sidebar panel listing the flyer's photos, in stacking order (last = on top).
  *
  * images        placed images of the document
+ * noPhoto       the chosen template is text-only: show a note instead of the photo tools
+ * templateName  name of that template, for the note
  * activeId      id of the selected image, or null
  * uploading     files are being read
  * removingId    id of the image whose background is being removed, or null
@@ -18,9 +20,23 @@ import { IMAGE_ACCEPT, IMAGE_SCALE_MAX, IMAGE_SCALE_MIN } from '../../lib/image.
  * onRemove      (id) => void
  * onScale       (id, scale) => void
  */
-export default function ImagesPanel({ images, activeId, uploading, removingId, onAddFiles, onSelect, onAdjust, onRemoveBg, onMove, onRemove, onScale }) {
+export default function ImagesPanel({ images, noPhoto = false, templateName, activeId, uploading, removingId, onAddFiles, onSelect, onAdjust, onRemoveBg, onMove, onRemove, onScale }) {
   const active = images.find((image) => image.id === activeId) || null;
   const removing = removingId !== null;
+
+  if (noPhoto) {
+    return (
+      <section className="panel">
+        <h2 className="panel__title">Photos</h2>
+        <p className="form-note">
+          <strong>{templateName || 'This template'}</strong> is a text-only price poster, so it has no photo.
+          {images.length
+            ? ` Your ${images.length === 1 ? 'photo is' : `${images.length} photos are`} kept and ${images.length === 1 ? 'comes' : 'come'} back when you pick a template with a photo.`
+            : ' Pick another template to add one.'}
+        </p>
+      </section>
+    );
+  }
 
   return (
     <section className="panel">

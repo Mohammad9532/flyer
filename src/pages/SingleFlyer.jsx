@@ -24,7 +24,9 @@ import {
   SINGLE_TEMPLATES,
   STARTER_FLYER,
   applyTemplate,
+  chooseTemplate,
   getSingleTemplate,
+  isNoPhotoTemplate,
   isSingleTemplate,
   loadLegacyFlyer,
   normalizeFlyer,
@@ -64,11 +66,13 @@ export default function SingleFlyer() {
   const paper = getPaperSize(flyer.paperSize, flyer.orientation);
   const template = getSingleTemplate(flyer.template);
   const thumbnailBrand = previewBrand(brand);
-  const activeImageIndex = flyer.images.findIndex((image) => image.id === activeImageId);
+  // A text-only template draws no photo: the photos stay in the document, but nothing can be selected, moved or dropped.
+  const noPhoto = isNoPhotoTemplate(flyer.template);
+  const activeImageIndex = noPhoto ? -1 : flyer.images.findIndex((image) => image.id === activeImageId);
   const adjusting = adjuster ? flyer.images.find((image) => image.id === adjuster.id) || null : null;
   const sheetHandoff = useSheetHandoff(flyer);
 
-  useTemplateParam(ready, isSingleTemplate, (id) => set((d) => applyTemplate(d, id)));
+  useTemplateParam(ready, isSingleTemplate, (id) => set((d) => chooseTemplate(d, id)));
 
   /* ---------- document edits ---------- */
 
@@ -264,12 +268,12 @@ export default function SingleFlyer() {
 
   const dropHandlers = {
     onDragEnter: (event) => {
-      if (hasFiles(event)) setDropping(true);
+      if (hasFiles(event) && !noPhoto) setDropping(true);
     },
     onDragOver: (event) => {
       if (!hasFiles(event)) return;
       event.preventDefault();
-      event.dataTransfer.dropEffect = 'copy';
+      event.dataTransfer.dropEffect = noPhoto ? 'none' : 'copy';
     },
     onDragLeave: (event) => {
       if (!event.currentTarget.contains(event.relatedTarget)) setDropping(false);
@@ -278,6 +282,10 @@ export default function SingleFlyer() {
       if (!hasFiles(event)) return;
       event.preventDefault();
       setDropping(false);
+      if (noPhoto) {
+        toast.info(`${template?.name || 'This template'} is text-only and has no photo. Pick another template to add one.`);
+        return;
+      }
       addFiles(Array.from(event.dataTransfer.files));
     },
   };
@@ -331,7 +339,7 @@ export default function SingleFlyer() {
           <TemplatePicker
             templates={SINGLE_TEMPLATES}
             value={flyer.template}
-            onChange={(id) => set((d) => applyTemplate(d, id))}
+            onChange={(id) => set((d) => chooseTemplate(d, id))}
             previewSize={{ width: THUMBNAIL_SIZE.width, height: THUMBNAIL_SIZE.height }}
             renderPreview={(item) => <FlyerCanvas data={sampleFlyer(item.id)} brand={thumbnailBrand} />}
           />
@@ -344,6 +352,8 @@ export default function SingleFlyer() {
               <ValidityPanel validity={flyer.validity} brand={brand} onChange={updateValidity} />
               <ImagesPanel
                 images={flyer.images}
+                noPhoto={noPhoto}
+                templateName={template?.name}
                 activeId={activeImageIndex < 0 ? null : activeImageId}
                 uploading={uploading}
                 removingId={removingId}

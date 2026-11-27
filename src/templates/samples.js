@@ -56,7 +56,10 @@ export const SAMPLE_FLYER = {
   validity: { text: 'While stocks last', from: '', to: '' },
 };
 
-/** SAMPLE_FLYER switched to the given template, with that template's default headline / badge / footer. */
+/**
+ * SAMPLE_FLYER switched to the given template, with that template's default headline / footer.
+ * It keeps the sample was-price (4.50 against 2.99) and the shelf-talker size the thumbnails are drawn at.
+ */
 export function sampleFlyer(templateId) {
   return applyTemplate({ ...SAMPLE_FLYER, headline: '', footerNote: '' }, templateId);
 }

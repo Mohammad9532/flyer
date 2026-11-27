@@ -6,7 +6,7 @@ import { normalizeImage, normalizeImages, uid } from '../lib/image.js';
 import { A4_SHEET, A4_SHEET_LANDSCAPE, DEFAULT_PAPER_SIZE, isPaperSize } from '../lib/paper.js';
 import { LEGACY_KEYS, readLegacy } from '../lib/storage.js';
 import { EMPTY_VALIDITY, normalizeValidity } from '../lib/validity.js';
-import { DEFAULT_GRID_LAYOUT, DEFAULT_GRID_THEME, GRID_MAX_PRODUCTS, getGridLayout, getGridTheme, resolveGridThemeId } from './gridThemes.js';
+import { DEFAULT_GRID_LAYOUT, DEFAULT_GRID_THEME, GRID_MAX_PRODUCTS, getGridTheme, resolveGridLayoutId, resolveGridThemeId } from './gridThemes.js';
 import { DEFAULT_SINGLE_TEMPLATE, formerHeadline, getSingleTemplate, resolveSingleTemplateId } from './singleTemplates.js';
 
 const text = (value) => (typeof value === 'string' ? value : typeof value === 'number' ? String(value) : '');
@@ -98,7 +98,7 @@ export function normalizeFlyer(raw) {
   };
 }
 
-const TEMPLATE_TEXT_FIELDS = ['headline', 'footerNote'];
+const TEMPLATE_TEXT_FIELDS = ['headline', 'footerNote', 'badge'];
 
 function swapDefaults(data, fields, previous, next) {
   const result = { ...data };
@@ -111,7 +111,7 @@ function swapDefaults(data, fields, previous, next) {
 }
 
 /**
- * Switch a single flyer to another template. Headline and footer note
+ * Switch a single flyer to another template. Headline, footer note and badge
  * take the new template's default text unless the user has typed their own.
  */
 export function applyTemplate(flyer, templateId) {
@@ -121,11 +121,26 @@ export function applyTemplate(flyer, templateId) {
   return result;
 }
 
+/**
+ * What picking a template in the editor does: applyTemplate, and a template
+ * made for one paper size (the A4 price posters) also switches the flyer to
+ * that size, in the same undo step. Picking the template that is already in
+ * use changes nothing, so a size chosen by hand afterwards is kept.
+ */
+export function chooseTemplate(flyer, templateId) {
+  const next = getSingleTemplate(resolveSingleTemplateId(templateId));
+  if (next.id === flyer.template) return flyer;
+  const result = applyTemplate(flyer, next.id);
+  if (isPaperSize(next.paperSize)) result.paperSize = next.paperSize;
+  return result;
+}
+
 /* ---------- product grid (/grid) ---------- */
 
 export const DEFAULT_GRID = {
   theme: DEFAULT_GRID_THEME,
   layout: DEFAULT_GRID_LAYOUT,
+  showPhotos: true,
   font: DEFAULT_FONT,
   headline: getGridTheme(DEFAULT_GRID_THEME).defaults.headline,
   footerNote: getGridTheme(DEFAULT_GRID_THEME).defaults.footerNote,
@@ -136,15 +151,24 @@ export const DEFAULT_GRID = {
 /** The products array always has GRID_MAX_PRODUCTS entries; the canvas shows the first columns × rows. */
 export function normalizeGrid(raw) {
   const source = raw && typeof raw === 'object' ? raw : {};
+  // Grids saved before the option existed show their photos.
+  const showPhotos = source.showPhotos !== false;
   return {
     theme: resolveGridThemeId(source.theme ?? source.template),
-    layout: getGridLayout(source.layout).id,
+    layout: resolveGridLayoutId(source.layout, showPhotos),
+    showPhotos,
     font: resolveFontId(source.font ?? source.fontFamily),
     headline: text(source.headline),
     footerNote: text(source.footerNote),
     validity: normalizeValidity(source.validity),
     products: normalizeProducts(source.products, GRID_MAX_PRODUCTS),
   };
+}
+
+/** Show or hide the photos of a grid. Price-list layouts need them hidden, so showing them falls back to a standard layout. */
+export function setGridPhotos(grid, showPhotos) {
+  const show = Boolean(showPhotos);
+  return { ...grid, showPhotos: show, layout: resolveGridLayoutId(grid.layout, show) };
 }
 
 /** Switch a grid to another theme, carrying over custom headline / footer text. */

@@ -91,6 +91,9 @@ export const GRID_LAYOUTS = [
   { id: '3x3', label: '3 × 3', columns: 3, rows: 3 },
   { id: '3x4', label: '3 × 4', columns: 3, rows: 4 },
   { id: '4x4', label: '4 × 4', columns: 4, rows: 4 },
+  // Price lists: one text row per product. Only offered while photos are hidden.
+  { id: 'list-2x8', label: '2 × 8', columns: 2, rows: 8, list: true },
+  { id: 'list-1x12', label: '1 × 12', columns: 1, rows: 12, list: true },
 ];
 
 export const DEFAULT_GRID_LAYOUT = '3x4';
@@ -98,4 +101,10 @@ export const GRID_MAX_PRODUCTS = 16;
 
 export function getGridLayout(id) {
   return GRID_LAYOUTS.find((layout) => layout.id === id) || GRID_LAYOUTS.find((layout) => layout.id === DEFAULT_GRID_LAYOUT);
+}
+
+/** The layout id a grid may use: a price-list layout needs photos hidden, otherwise the default layout is used. */
+export function resolveGridLayoutId(id, showPhotos = true) {
+  const layout = getGridLayout(id);
+  return layout.list && showPhotos ? DEFAULT_GRID_LAYOUT : layout.id;
 }

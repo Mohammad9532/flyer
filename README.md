@@ -11,7 +11,7 @@ saved on the device they were made on.
 | `/` | **Single flyer** — one product on a shelf talker (4 × 6 in), A5, A4, square or story format, portrait or landscape |
 | `/grid` | **Product grid** — up to 16 products on one A4 sheet (2 × 3, 3 × 3, 3 × 4 or 4 × 4) |
 | `/sheet` | **Shelf talker sheet** — 3 or 4 shelf talkers that fill one A4 page, with cut guides. 4 per page is A4 portrait, 2 × 2 (each talker 97 × 141 mm, about A6); 3 per page is A4 landscape, three columns (each 92 × 200 mm). Every talker is edited on its own. The old address `/grid2x2` redirects here. |
-| `/templates` | **Template gallery** — live previews of every design, grouped as Everyday, Promotions, Seasonal, and Ramadan & Eid |
+| `/templates` | **Template gallery** — live previews of every design, grouped as Price posters, Everyday, Promotions, Seasonal, and Ramadan & Eid |
 
 Shared by all editors:
 
@@ -25,6 +25,16 @@ Shared by all editors:
 - **Autosave** to the browser (IndexedDB), with undo / redo.
 - **Project files**: save a design as `*.flyer.json` and open it on another computer.
 - **Bulk import** from CSV with matching product photos, exported as one zip.
+
+### Price posters (A4, no photo, crossed-out old price)
+
+The first template category, **Price posters**, holds six text-only designs made for A4:
+Sale Poster, Big Price, Price Crash, Was / Now, Premium Dark and Coupon Ticket. The price
+is the hero. When the was-price is higher than the price it is printed large and crossed
+out, labelled WAS / NOW, with the saving worked out automatically ("SAVE 34%"); without a
+was-price the poster shows the price alone. Picking a poster switches the paper size to A4
+(one undo step; the size and orientation can be changed afterwards). Photos already added
+are kept but not printed, and bulk import does not ask for photos with these templates.
 
 ### Filling an A4 page with shelf talkers
 
