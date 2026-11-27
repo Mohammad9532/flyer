@@ -1,320 +1,611 @@
-import React, { useState, useEffect } from 'react';
-import { Upload, X, Check, Play, Download, Wand2, Package, Image as ImageIcon } from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
+import { createPortal, flushSync } from 'react-dom';
+import { Download, FileSpreadsheet, ImageOff, ImagePlus, Images, LayoutGrid, LoaderCircle, PencilLine, Trash2, Undo2, Wand2, X } from 'lucide-react';
+import FlyerCanvas from './FlyerCanvas.jsx';
+import { Button, FileButton, IconButton, Modal } from './ui/index.js';
+import { useBrand } from '../hooks/useBrand.js';
+import { useRemoveBackground } from '../hooks/useRemoveBackground.js';
+import { useToast } from '../hooks/useToast.js';
+import { CSV_COLUMNS, downloadSampleCsv, fileKey, matchKey, parseProductsCsv } from '../lib/csv.js';
+import { cx } from '../lib/cx.js';
+import { DEFAULT_EXPORT, buildFilename, renderNode, safeFilename, zipAndDownload } from '../lib/exportImage.js';
+import { IMAGE_ACCEPT, createImage, readImageFiles, uid } from '../lib/image.js';
+import { getPaperSize } from '../lib/paper.js';
+import { formatPrice, priceOptions } from '../lib/price.js';
+import { DEFAULT_FLYER, PRODUCT_FIELDS, createProduct } from '../templates/index.js';
+import './BulkManager.css';
 
-const BulkManager = ({ isOpen, onClose, onApplyItem, onDownloadAll, apiKey }) => {
-    const [csvData, setCsvData] = useState([]);
-    const [images, setImages] = useState({});
-    const [queue, setQueue] = useState([]);
-    const [isProcessing, setIsProcessing] = useState(false);
-    const [progress, setProgress] = useState({ current: 0, total: 0 });
+const CSV_ACCEPT = '.csv,text/csv';
+const COLUMN_LABELS = {
+  productName: 'name',
+  price: 'price',
+  originalPrice: 'was price',
+  unit: 'unit',
+  badge: 'badge',
+  description: 'description',
+  image: 'image file name',
+};
+const EMPTY_CSV = { fileName: '', columns: [], unknownHeaders: [], skipped: 0, error: '' };
+const UNUSED_PREVIEW = 5;
 
-    // Handle CSV Upload
-    const handleCsvUpload = (e) => {
-        const file = e.target.files[0];
-        if (!file) return;
+const isCsvFile = (file) => /\.(csv|tsv|txt)$/i.test(file.name) || file.type === 'text/csv';
+const isImageFile = (file) => file.type.startsWith('image/');
+const isSpreadsheet = (file) => /\.(xlsx?|ods|numbers)$/i.test(file.name);
+const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
-        const reader = new FileReader();
-        reader.onload = (event) => {
-            const text = event.target.result;
-            const rows = text.split('\n').filter(row => row.trim());
-            const headers = rows[0].split(',').map(h => h.trim().toLowerCase());
+function nameFromFile(fileName) {
+  return fileName.replace(/\.[^.\\/]+$/, '').replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
+}
 
-            const parsed = rows.slice(1).map(row => {
-                const values = row.split(',').map(v => v.trim());
-                const item = {};
-                headers.forEach((h, i) => {
-                    item[h] = values[i] || '';
-                });
-                return item;
-            });
-            setCsvData(parsed);
-        };
-        reader.readAsText(file);
+function rowFields(row) {
+  const fields = {};
+  PRODUCT_FIELDS.forEach((field) => {
+    fields[field] = row[field] || '';
+  });
+  return fields;
+}
+
+function withoutKey(map, key) {
+  if (!(key in map)) return map;
+  const next = { ...map };
+  delete next[key];
+  return next;
+}
+
+/** Pair every row with its photo and work out what is missing. */
+function buildQueue(rows, photos, assigned, cleaned, photoState) {
+  const byId = new Map(photos.map((photo) => [photo.id, photo]));
+  const byKey = new Map();
+  photos.forEach((photo) => {
+    if (photo.key && !byKey.has(photo.key)) byKey.set(photo.key, photo);
+  });
+  return rows.map((row) => {
+    const photo = byId.get(assigned[row.id])
+      || byKey.get(fileKey(row.image))
+      || byKey.get(matchKey(row.productName))
+      || null;
+    const isCleaned = Boolean(photo && cleaned[photo.id]);
+    const state = photo ? photoState[photo.id] : null;
+    const issues = [];
+    if (!row.productName) issues.push('No name');
+    if (!row.price) issues.push('No price');
+    const missingFile = !photo && row.image ? row.image : '';
+    return {
+      row,
+      photo,
+      src: photo ? cleaned[photo.id] || photo.src : '',
+      isCleaned,
+      cleaning: state?.status === 'cleaning',
+      error: state?.status === 'error' ? state.message : '',
+      issues,
+      missingFile,
     };
+  });
+}
 
-    // Handle Multiple Image Upload
-    const handleImagesUpload = (e) => {
-        const files = Array.from(e.target.files);
-        files.forEach(file => {
-            const reader = new FileReader();
-            reader.onload = (event) => {
-                const name = file.name.split('.')[0].toLowerCase();
-                setImages(prev => ({ ...prev, [name]: event.target.result }));
-            };
-            reader.readAsDataURL(file);
-        });
-    };
+/**
+ * Bulk import: a product CSV plus a set of photos, matched by file name.
+ *
+ * open, onClose
+ * mode: 'single' (per-row "Use in editor" and "Download all" as one zip) | 'fill' ("Fill the sheet")
+ * slots: 'fill' mode, how many products the target takes
+ * noun: 'fill' mode, what the target calls one of them (default "product"; the talker sheet: "talker")
+ * flyer: 'single' mode, the current document; each row is rendered as { ...flyer, ...rowFields, images }
+ * brand: defaults to the saved brand
+ * onUseProduct(product): 'single' mode, put one row into the editor
+ * onFill(products): 'fill' mode, at most `slots` products
+ */
+export default function BulkManager({ open, onClose, mode = 'single', slots = 16, noun = 'product', flyer, brand: brandProp, onUseProduct, onFill }) {
+  const { brand: savedBrand, openSettings } = useBrand();
+  const brand = brandProp || savedBrand;
+  const toast = useToast();
+  const { removeBg, hasKey } = useRemoveBackground();
 
-    // Auto-Match logic
-    useEffect(() => {
-        if (csvData.length > 0) {
-            const newQueue = csvData.map(item => {
-                const itemName = (item.name || item['product name'] || '').toLowerCase();
-                const matchedImage = images[itemName] || null;
-                return {
-                    ...item,
-                    displayName: item.name || item['product name'] || 'Untitled',
-                    img: matchedImage,
-                    status: matchedImage ? 'ready' : 'missing-img',
-                    id: Math.random().toString(36).substr(2, 9)
-                };
-            });
-            setQueue(newQueue);
+  const [rows, setRows] = useState([]);
+  const [csv, setCsv] = useState(EMPTY_CSV);
+  const [photos, setPhotos] = useState([]);
+  const [assigned, setAssigned] = useState({});
+  const [cleaned, setCleaned] = useState({});
+  const [photoState, setPhotoState] = useState({});
+  const [reading, setReading] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const [confirm, setConfirm] = useState(null);
+  const [job, setJob] = useState(null);
+  const [renderData, setRenderData] = useState(null);
+  const abortRef = useRef(null);
+  const renderRef = useRef(null);
+
+  const queue = useMemo(() => buildQueue(rows, photos, assigned, cleaned, photoState), [rows, photos, assigned, cleaned, photoState]);
+
+  const fill = mode === 'fill';
+  const busy = job !== null || reading;
+  const baseFlyer = flyer || DEFAULT_FLYER;
+  const paper = getPaperSize(baseFlyer.paperSize, baseFlyer.orientation);
+  const options = priceOptions(brand);
+
+  const usedPhotoIds = new Set(queue.filter((entry) => entry.photo).map((entry) => entry.photo.id));
+  const unusedPhotos = photos.filter((photo) => !usedPhotoIds.has(photo.id));
+  const cleanTargets = photos.filter((photo) => usedPhotoIds.has(photo.id) && !cleaned[photo.id]);
+  const withPhoto = queue.filter((entry) => entry.photo).length;
+  const needAttention = queue.filter((entry) => entry.issues.length || entry.missingFile || entry.error).length;
+  const fillCount = Math.min(queue.length, slots);
+
+  const toProduct = (entry) => createProduct({ ...rowFields(entry.row), images: entry.src ? [createImage(entry.src)] : [] });
+
+  const loadCsv = async (file) => {
+    if (!isCsvFile(file)) {
+      setCsv({ ...EMPTY_CSV, fileName: file.name, error: `${file.name} is not a CSV file.` });
+      return;
+    }
+    let text;
+    try {
+      text = await file.text();
+    } catch {
+      setCsv({ ...EMPTY_CSV, fileName: file.name, error: `${file.name} could not be read.` });
+      return;
+    }
+    const parsed = parseProductsCsv(text);
+    setCsv({ fileName: file.name, columns: parsed.columns, unknownHeaders: parsed.unknownHeaders, skipped: parsed.skipped, error: parsed.error });
+    if (parsed.error) return;
+    setRows(parsed.products.map((product) => ({ ...product, id: uid('row') })));
+    setAssigned({});
+    setConfirm(null);
+    toast.success(`${plural(parsed.products.length, 'product')} loaded from ${file.name}`);
+  };
+
+  const addPhotos = async (files, rowId) => {
+    setReading(true);
+    try {
+      const { images, errors } = await readImageFiles(files);
+      errors.forEach((error) => toast.error(error.message));
+      if (!images.length) return;
+      const incoming = images.map((image) => ({ id: uid('photo'), name: image.name, key: fileKey(image.name), src: image.src }));
+      if (rowId) {
+        // A photo picked for one row is always kept, whatever its file name.
+        setPhotos((current) => [...current, incoming[0]]);
+        setAssigned((current) => ({ ...current, [rowId]: incoming[0].id }));
+        return;
+      }
+      // Existing photos (and their cleaned versions) are never replaced.
+      const known = new Set(photos.map((photo) => photo.key));
+      const fresh = [];
+      incoming.forEach((photo) => {
+        if (known.has(photo.key)) return;
+        known.add(photo.key);
+        fresh.push(photo);
+      });
+      const duplicates = incoming.length - fresh.length;
+      if (fresh.length) setPhotos((current) => [...current, ...fresh]);
+      if (duplicates) toast.info(`${plural(duplicates, 'photo')} skipped: a photo with the same name is already in the batch.`);
+    } finally {
+      setReading(false);
+    }
+  };
+
+  const handleFiles = (files) => {
+    if (busy) return;
+    const csvFile = files.find(isCsvFile);
+    const images = files.filter(isImageFile);
+    const others = files.filter((file) => file !== csvFile && !isImageFile(file));
+    if (others.some(isSpreadsheet)) {
+      toast.error('Excel workbooks cannot be read directly. Save the sheet as CSV and upload that file.');
+    } else if (others.length) {
+      toast.error(`${others[0].name} is not supported. Add a CSV file and product photos.`);
+    }
+    if (csvFile) loadCsv(csvFile);
+    if (images.length) addPhotos(images);
+  };
+
+  const rowsFromPhotos = () => {
+    setRows(photos.map((photo) => ({
+      id: uid('row'),
+      productName: nameFromFile(photo.name),
+      price: '',
+      originalPrice: '',
+      unit: '',
+      badge: '',
+      description: '',
+      image: photo.name,
+    })));
+    setCsv(EMPTY_CSV);
+    setAssigned({});
+  };
+
+  const removeRow = (rowId) => {
+    setRows((current) => current.filter((row) => row.id !== rowId));
+    setAssigned((current) => withoutKey(current, rowId));
+  };
+
+  const clearBatch = () => {
+    setRows([]);
+    setCsv(EMPTY_CSV);
+    setPhotos([]);
+    setAssigned({});
+    setCleaned({});
+    setPhotoState({});
+    setConfirm(null);
+  };
+
+  const openKeySettings = () => {
+    onClose?.();
+    openSettings();
+  };
+
+  const requestClean = () => {
+    if (!hasKey) {
+      toast.error('Add a remove.bg API key in Brand settings to remove backgrounds.', {
+        id: 'remove-bg',
+        action: { label: 'Open settings', onClick: openKeySettings },
+      });
+      return;
+    }
+    setConfirm('clean');
+  };
+
+  const runClean = async () => {
+    const targets = cleanTargets;
+    const controller = new AbortController();
+    abortRef.current = controller;
+    setConfirm(null);
+    setJob({ type: 'clean', current: 0, total: targets.length });
+    let done = 0;
+    let failed = 0;
+    let fatal = null;
+    try {
+      for (const photo of targets) {
+        if (controller.signal.aborted) break;
+        setPhotoState((current) => ({ ...current, [photo.id]: { status: 'cleaning' } }));
+        try {
+          const result = await removeBg(photo.src, photo.id, { silent: true, signal: controller.signal });
+          setCleaned((current) => ({ ...current, [photo.id]: result }));
+          setPhotoState((current) => withoutKey(current, photo.id));
+          done += 1;
+        } catch (error) {
+          if (error.code === 'aborted') {
+            setPhotoState((current) => withoutKey(current, photo.id));
+            break;
+          }
+          setPhotoState((current) => ({ ...current, [photo.id]: { status: 'error', message: error.message } }));
+          failed += 1;
+          if (error.fatal) {
+            fatal = error;
+            break;
+          }
         }
-    }, [csvData, images]);
+        setJob((current) => (current ? { ...current, current: current.current + 1 } : current));
+      }
+    } finally {
+      abortRef.current = null;
+      setJob(null);
+    }
+    const summary = `${done} of ${targets.length} backgrounds removed`;
+    if (fatal) {
+      const needsKey = fatal.code === 'no-key' || fatal.code === 'invalid-key';
+      toast.error(`${fatal.message} ${summary}.`, {
+        id: 'remove-bg',
+        action: needsKey ? { label: 'Open settings', onClick: openKeySettings } : undefined,
+      });
+    } else if (controller.signal.aborted) {
+      toast.info(`Cancelled. ${summary}.`);
+    } else if (failed) {
+      toast.error(`${summary}. ${plural(failed, 'photo')} failed: see the list for details.`);
+    } else {
+      toast.success(`${summary}.`);
+    }
+  };
 
-    const handleBulkMagicRemove = async () => {
-        if (isProcessing) return;
-        setIsProcessing(true);
-        setProgress({ current: 0, total: queue.filter(q => q.img).length });
+  const restoreOriginal = (photoId) => setCleaned((current) => withoutKey(current, photoId));
 
-        const newQueue = [...queue];
-        for (let i = 0; i < newQueue.length; i++) {
-            const item = newQueue[i];
-            if (!item.img || item.status === 'cleaned') continue;
-
-            try {
-                const base64Content = item.img.split(',')[1];
-                const blob = await (await fetch(item.img)).blob();
-
-                const formData = new FormData();
-                formData.append('image_file', blob);
-                formData.append('size', 'auto');
-
-                const response = await fetch('https://api.remove.bg/v1.0/removebg', {
-                    method: 'POST',
-                    headers: { 'X-Api-Key': apiKey },
-                    body: formData
-                });
-
-                if (response.ok) {
-                    const resultBlob = await response.blob();
-                    const reader = new FileReader();
-                    await new Promise(resolve => {
-                        reader.onload = () => {
-                            newQueue[i].img = reader.result;
-                            newQueue[i].status = 'cleaned';
-                            resolve();
-                        };
-                        reader.readAsDataURL(resultBlob);
-                    });
-                }
-            } catch (e) {
-                console.error("Bulk Magic Error", e);
-            }
-            setProgress(prev => ({ ...prev, current: prev.current + 1 }));
-            setQueue([...newQueue]);
-        }
-        setIsProcessing(false);
-    };
-
-    const handleApply = (item) => {
-        onApplyItem({
-            productName: item.displayName,
-            price: item.price || '0.00',
-            discount: item.discount || '',
-            description: item.description || '',
-            image: item.img
+  const downloadAll = async () => {
+    const entries = queue;
+    const controller = new AbortController();
+    abortRef.current = controller;
+    setConfirm(null);
+    setJob({ type: 'export', current: 0, total: entries.length });
+    const extension = DEFAULT_EXPORT.format === 'jpeg' ? 'jpg' : 'png';
+    const files = [];
+    let failed = 0;
+    try {
+      for (let index = 0; index < entries.length; index += 1) {
+        if (controller.signal.aborted) break;
+        const entry = entries[index];
+        // Each row is rendered off-screen; the editor's own document is never touched.
+        flushSync(() => {
+          setRenderData({ ...baseFlyer, ...rowFields(entry.row), images: entry.src ? [createImage(entry.src)] : [] });
         });
-        onClose();
-    };
+        try {
+          const blob = await renderNode(renderRef.current, DEFAULT_EXPORT);
+          const stem = safeFilename(entry.row.productName, 'flyer');
+          files.push({ name: `${String(index + 1).padStart(2, '0')}_${stem}.${extension}`, blob });
+        } catch {
+          failed += 1;
+        }
+        setJob((current) => (current ? { ...current, current: index + 1 } : current));
+      }
+      if (controller.signal.aborted) {
+        toast.info('Download cancelled.');
+      } else if (!files.length) {
+        toast.error('The flyers could not be created.');
+      } else {
+        const zipName = await zipAndDownload(files, buildFilename([brand?.storeName, 'flyers'], 'zip'));
+        if (failed) toast.error(`Saved ${plural(files.length, 'flyer')} to ${zipName}. ${plural(failed, 'row')} could not be rendered.`);
+        else toast.success(`Saved ${plural(files.length, 'flyer')} to ${zipName}`);
+      }
+    } catch (error) {
+      toast.error(error.message || 'The flyers could not be created.');
+    } finally {
+      abortRef.current = null;
+      setRenderData(null);
+      setJob(null);
+    }
+  };
 
-    if (!isOpen) return null;
+  const applyRow = (entry) => {
+    onUseProduct?.(toProduct(entry));
+    onClose?.();
+  };
 
-    return (
-        <div className="bulk-modal-overlay">
-            <div className="bulk-modal">
-                <div className="bulk-header">
-                    <div className="flex items-center gap-2">
-                        <Package size={20} className="text-secondary" />
-                        <h2>Bulk Export Studio</h2>
-                    </div>
-                    <button onClick={onClose} className="close-btn"><X size={20} /></button>
+  const fillSheet = () => {
+    onFill?.(queue.slice(0, slots).map(toProduct));
+    onClose?.();
+  };
+
+  const onDragOver = (event) => {
+    if (busy || !Array.from(event.dataTransfer?.types || []).includes('Files')) return;
+    event.preventDefault();
+    if (!dragging) setDragging(true);
+  };
+
+  const onDragLeave = (event) => {
+    if (!event.currentTarget.contains(event.relatedTarget)) setDragging(false);
+  };
+
+  const onDrop = (event) => {
+    if (!Array.from(event.dataTransfer?.types || []).includes('Files')) return;
+    event.preventDefault();
+    setDragging(false);
+    handleFiles(Array.from(event.dataTransfer.files || []));
+  };
+
+  const jobLabel = job?.type === 'clean' ? 'Removing backgrounds' : 'Creating flyers';
+
+  const footer = job ? (
+    <>
+      <div className="bulk-progress" role="status">
+        <span className="bulk-progress__label">{jobLabel} {job.current} / {job.total}</span>
+        <progress className="bulk-progress__bar" value={job.current} max={job.total || 1} aria-label={jobLabel} />
+      </div>
+      <Button icon={<X size={16} />} onClick={() => abortRef.current?.abort()}>Cancel</Button>
+    </>
+  ) : (
+    <>
+      <p className="form-note bulk-footnote">
+        {fill && queue.length > slots
+          ? `This layout holds ${plural(slots, noun)}: the first ${slots} of ${queue.length} products will be used.`
+          : 'Products without a photo are included. Photos stay in this browser.'}
+      </p>
+      <Button onClick={onClose}>Close</Button>
+      {fill ? (
+        <Button variant="primary" icon={<LayoutGrid size={16} />} onClick={fillSheet} disabled={!queue.length || reading}>
+          {queue.length ? `Fill the sheet (${fillCount})` : 'Fill the sheet'}
+        </Button>
+      ) : (
+        <Button variant="primary" icon={<Download size={16} />} onClick={downloadAll} disabled={!queue.length || reading}>
+          {queue.length ? `Download all (${queue.length}) as zip` : 'Download all as zip'}
+        </Button>
+      )}
+    </>
+  );
+
+  return (
+    <>
+      <Modal
+        open={open}
+        onClose={onClose}
+        title="Bulk import"
+        description={fill
+          ? 'Fill the sheet from a product list and a set of photos.'
+          : 'Make one flyer per product from a product list and a set of photos.'}
+        size="xl"
+        dismissible={!busy}
+        footer={footer}
+      >
+        <div className={cx('bulk', dragging && 'is-dragging')} onDragOver={onDragOver} onDragLeave={onDragLeave} onDrop={onDrop}>
+          <section className="bulk-section" aria-labelledby="bulk-step-sources">
+            <h3 className="bulk-section__title" id="bulk-step-sources">1. Add your products and photos</h3>
+            <div className="bulk-sources">
+              <div className="bulk-source">
+                <FileSpreadsheet size={22} className="bulk-source__icon" aria-hidden="true" />
+                <div className="bulk-source__text">
+                  <strong>Product list (CSV)</strong>
+                  <span>
+                    {csv.fileName && !csv.error
+                      ? `${csv.fileName}: ${plural(rows.length, 'product')}`
+                      : 'One row per product. The first row holds the column names.'}
+                  </span>
                 </div>
-
-                <div className="bulk-content">
-                    {/* STEP 1: UPLOADS */}
-                    <div className="bulk-step">
-                        <div className="step-title">1. Upload your data and photos</div>
-                        <div className="field-row gap-4">
-                            <label className="bulk-upload-box flex-1">
-                                <Upload size={24} />
-                                <span>Upload CSV / Excel</span>
-                                <input type="file" accept=".csv" onChange={handleCsvUpload} className="hidden" />
-                                {csvData.length > 0 && <div className="badge">{csvData.length} Items Found</div>}
-                            </label>
-
-                            <label className="bulk-upload-box flex-1">
-                                <Upload size={24} />
-                                <span>Upload Photos (Folder)</span>
-                                <input type="file" multiple accept="image/*" onChange={handleImagesUpload} className="hidden" />
-                                {Object.keys(images).length > 0 && <div className="badge">{Object.keys(images).length} Photos Matched</div>}
-                            </label>
-                        </div>
-                    </div>
-
-                    {/* STEP 2: QUEUE */}
-                    <div className="bulk-step flex-1 overflow-hidden flex flex-col">
-                        <div className="step-title flex justify-between">
-                            <span>2. Review Batch & Magic Remove</span>
-                            {queue.length > 0 && (
-                                <button
-                                    className={`magic-btn-bulk ${isProcessing ? 'loading' : ''}`}
-                                    onClick={handleBulkMagicRemove}
-                                    disabled={isProcessing}
-                                >
-                                    <Wand2 size={14} />
-                                    {isProcessing ? `Cleaning (${progress.current}/${progress.total})...` : 'Magic Remove All'}
-                                </button>
-                            )}
-                        </div>
-
-                        <div className="bulk-queue-scroll">
-                            {queue.length === 0 ? (
-                                <div className="empty-queue">Your products will appear here...</div>
-                            ) : (
-                                queue.map((item, idx) => (
-                                    <div key={item.id} className={`queue-item ${item.status}`}>
-                                        <div className="item-preview">
-                                            {item.img ? <img src={item.img} alt="" /> : <ImageIcon size={20} />}
-                                            {item.status === 'cleaned' && <div className="clean-badge"><Check size={8} /></div>}
-                                        </div>
-                                        <div className="item-info flex-1">
-                                            <div className="item-name">{item.displayName}</div>
-                                            <div className="item-price">{item.price} - {item.discount}</div>
-                                        </div>
-                                        <button className="apply-btn" onClick={() => handleApply(item)}>Edit This</button>
-                                    </div>
-                                ))
-                            )}
-                        </div>
-                    </div>
+                <div className="bulk-source__actions">
+                  <FileButton size="sm" accept={CSV_ACCEPT} onFiles={(files) => loadCsv(files[0])} disabled={busy}>
+                    {rows.length ? 'Replace CSV' : 'Choose CSV'}
+                  </FileButton>
+                  <Button size="sm" variant="ghost" icon={<Download size={16} />} onClick={downloadSampleCsv}>Download sample CSV</Button>
                 </div>
+              </div>
 
-                <div className="bulk-footer">
-                    <p className="text-secondary text-xs">Note: Magic Remove All will use 1 credit per photo automatically.</p>
-                    <div className="flex gap-2">
-                        <button className="studio-btn-primary" onClick={onClose} style={{ background: '#444' }}>Close</button>
-                        {queue.filter(q => q.img).length > 0 && (
-                            <button
-                                className="studio-btn-primary"
-                                style={{ background: '#3b82f6' }}
-                                onClick={() => onDownloadAll(queue.filter(q => q.img))}
-                            >
-                                <Download size={16} />
-                                DOWNLOAD ALL ({queue.filter(q => q.img).length})
-                            </button>
-                        )}
-                    </div>
+              <div className="bulk-source">
+                <Images size={22} className="bulk-source__icon" aria-hidden="true" />
+                <div className="bulk-source__text">
+                  <strong>Product photos</strong>
+                  <span>
+                    {photos.length
+                      ? `${photos.length} uploaded, ${usedPhotoIds.size} matched`
+                      : 'Name each file after its product, or list the file name in the image column.'}
+                  </span>
                 </div>
+                <div className="bulk-source__actions">
+                  <FileButton size="sm" accept={IMAGE_ACCEPT} multiple onFiles={(files) => addPhotos(files)} loading={reading} disabled={busy} icon={<ImagePlus size={16} />}>
+                    {photos.length ? 'Add more photos' : 'Choose photos'}
+                  </FileButton>
+                </div>
+              </div>
             </div>
 
-            <style>{`
-        .bulk-modal-overlay {
-          position: fixed;
-          top: 0;
-          left: 0;
-          right: 0;
-          bottom: 0;
-          background: rgba(0,0,0,0.85);
-          z-index: 1000;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          backdrop-filter: blur(8px);
-        }
-        .bulk-modal {
-          background: #121212;
-          width: 900px;
-          height: 650px;
-          border-radius: 20px;
-          border: 1px solid #333;
-          display: flex;
-          flex-direction: column;
-          overflow: hidden;
-          box-shadow: 0 40px 100px rgba(0,0,0,0.8);
-        }
-        .bulk-header { padding: 1.5rem; border-bottom: 1px solid #333; display: flex; justify-content: space-between; align-items: center; }
-        .bulk-header h2 { font-size: 1.2rem; font-weight: 800; color: #fff; letter-spacing: 1px; }
-        .close-btn { background: none; border: none; color: #666; cursor: pointer; }
-        .close-btn:hover { color: #fff; }
+            <p className="form-note">You can also drop a CSV file and photos anywhere in this window.</p>
 
-        .bulk-content { flex: 1; padding: 2rem; overflow: hidden; display: flex; flex-direction: column; gap: 2rem; }
-        .step-title { font-size: 0.75rem; font-weight: 900; color: #555; text-transform: uppercase; letter-spacing: 2px; margin-bottom: 1rem; }
-        
-        .bulk-upload-box {
-          background: #1a1a1a;
-          border: 2px dashed #333;
-          border-radius: 12px;
-          padding: 2rem;
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          gap: 1rem;
-          cursor: pointer;
-          transition: all 0.2s;
-          position: relative;
-        }
-        .bulk-upload-box:hover { border-color: var(--primary); background: #1e251e; }
-        .bulk-upload-box span { font-size: 0.8rem; font-weight: 700; color: #888; }
-        .bulk-upload-box .badge { position: absolute; top: 10px; right: 10px; background: var(--primary); color: #fff; font-size: 0.6rem; padding: 2px 8px; border-radius: 4px; font-weight: 900; }
+            {csv.error ? (
+              <p className="bulk-alert" role="alert">
+                <strong>{csv.fileName || 'CSV'}:</strong> {csv.error}
+              </p>
+            ) : null}
 
-        .bulk-queue-scroll {
-          flex: 1;
-          background: #0a0a0a;
-          border-radius: 12px;
-          padding: 1rem;
-          overflow-y: auto;
-          display: flex;
-          flex-direction: column;
-          gap: 0.5rem;
-          scrollbar-width: thin;
-          scrollbar-color: #333 transparent;
-        }
-        .empty-queue { height: 100%; display: flex; align-items: center; justify-content: center; color: #333; font-weight: 800; text-transform: uppercase; font-size: 0.8rem; letter-spacing: 2px; }
+            {csv.fileName && !csv.error ? (
+              <p className="form-note">
+                Columns used: {csv.columns.map((column) => COLUMN_LABELS[column] || column).join(', ')}.
+                {csv.unknownHeaders.length ? ` Ignored: ${csv.unknownHeaders.join(', ')}.` : ''}
+                {csv.skipped ? ` ${plural(csv.skipped, 'row')} skipped (no name and no price).` : ''}
+              </p>
+            ) : null}
 
-        .queue-item {
-          background: #1a1a1a;
-          border-radius: 8px;
-          padding: 0.8rem 1rem;
-          display: flex;
-          align-items: center;
-          gap: 1rem;
-          border: 1px solid transparent;
-        }
-        .queue-item.missing-img { opacity: 0.6; }
-        .queue-item:hover { border-color: #444; background: #222; }
-        
-        .item-preview { width: 45px; height: 45px; background: #000; border-radius: 6px; overflow: hidden; position: relative; display: flex; align-items: center; justify-content: center; }
-        .item-preview img { width: 100%; height: 100%; object-fit: contain; }
-        .clean-badge { position: absolute; top: 2px; right: 2px; background: #2D5A27; color: #fff; border-radius: 50%; padding: 2px; }
+            {unusedPhotos.length && rows.length ? (
+              <p className="form-note">
+                Not matched to a product: {unusedPhotos.slice(0, UNUSED_PREVIEW).map((photo) => photo.name).join(', ')}
+                {unusedPhotos.length > UNUSED_PREVIEW ? ` and ${unusedPhotos.length - UNUSED_PREVIEW} more` : ''}.
+              </p>
+            ) : null}
 
-        .item-name { font-size: 0.85rem; font-weight: 700; color: #fff; }
-        .item-price { font-size: 0.65rem; color: #666; font-weight: 600; }
-        
-        .apply-btn { background: #333; color: #eee; border: none; padding: 0.4rem 0.8rem; border-radius: 6px; font-size: 0.7rem; font-weight: 800; cursor: pointer; }
-        .apply-btn:hover { background: var(--secondary); color: #000; }
+            <details className="bulk-help">
+              <summary>Supported columns and photo matching</summary>
+              <dl className="bulk-help__list">
+                {Object.keys(CSV_COLUMNS).map((field) => (
+                  <div key={field} className="bulk-help__row">
+                    <dt>{COLUMN_LABELS[field]}{field === 'productName' ? ' (required)' : ''}</dt>
+                    <dd>{CSV_COLUMNS[field].join(', ')}</dd>
+                  </div>
+                ))}
+              </dl>
+              <p className="form-note">
+                A photo is matched by the image column first, then by the product name. Capital letters, spaces, dashes,
+                underscores and the file extension are ignored, so “Fresh_Avocado.PNG” matches “fresh avocado”.
+              </p>
+            </details>
+          </section>
 
-        .magic-btn-bulk {
-          background: #7c3aed;
-          color: white;
-          border: none;
-          padding: 0.4rem 1rem;
-          border-radius: 6px;
-          font-size: 0.7rem;
-          font-weight: 800;
-          display: flex;
-          align-items: center;
-          gap: 0.5rem;
-          cursor: pointer;
-        }
-        .magic-btn-bulk:hover:not(:disabled) { background: #6d28d9; }
-        .magic-btn-bulk:disabled { opacity: 0.5; cursor: not-allowed; }
+          <section className="bulk-section" aria-labelledby="bulk-step-review">
+            <div className="bulk-review-head">
+              <h3 className="bulk-section__title" id="bulk-step-review">2. Review</h3>
+              {queue.length ? (
+                <span className="bulk-summary">
+                  {plural(queue.length, 'product')} · {withPhoto} with a photo
+                  {needAttention ? ` · ${needAttention} to check` : ''}
+                </span>
+              ) : null}
+              <div className="bulk-review-head__actions">
+                {cleanTargets.length ? (
+                  <Button size="sm" icon={<Wand2 size={16} />} onClick={requestClean} disabled={busy}>Remove backgrounds</Button>
+                ) : null}
+                {rows.length || photos.length ? (
+                  <Button size="sm" variant="ghost" icon={<Trash2 size={16} />} onClick={() => setConfirm('clear')} disabled={busy}>Clear batch</Button>
+                ) : null}
+              </div>
+            </div>
 
-        .bulk-footer { padding: 1.5rem; border-top: 1px solid #333; display: flex; justify-content: space-between; align-items: center; }
-      `}</style>
+            {confirm === 'clean' ? (
+              <div className="bulk-confirm" role="alertdialog" aria-label="Confirm background removal">
+                <span>
+                  Remove the background from {plural(cleanTargets.length, 'photo')}? This uses {plural(cleanTargets.length, 'remove.bg credit')}.
+                </span>
+                <Button size="sm" variant="primary" onClick={runClean}>Use {plural(cleanTargets.length, 'credit')}</Button>
+                <Button size="sm" onClick={() => setConfirm(null)}>Not now</Button>
+              </div>
+            ) : null}
+
+            {confirm === 'clear' ? (
+              <div className="bulk-confirm" role="alertdialog" aria-label="Confirm clearing the batch">
+                <span>Remove every product and photo from this batch? Cleaned photos are lost.</span>
+                <Button size="sm" variant="danger" onClick={clearBatch}>Clear batch</Button>
+                <Button size="sm" onClick={() => setConfirm(null)}>Keep</Button>
+              </div>
+            ) : null}
+
+            {queue.length ? (
+              <ul className="bulk-queue">
+                {queue.map((entry) => {
+                  const { row } = entry;
+                  const details = [
+                    formatPrice(row.price, options),
+                    row.originalPrice ? `was ${formatPrice(row.originalPrice, options)}` : '',
+                    row.unit,
+                    row.badge,
+                  ].filter(Boolean).join(' · ');
+                  return (
+                    <li key={row.id} className="bulk-row">
+                      <div className="bulk-row__thumb">
+                        {entry.src ? <img src={entry.src} alt="" /> : <ImageOff size={18} aria-hidden="true" />}
+                      </div>
+                      <div className="bulk-row__info">
+                        <span className={cx('bulk-row__name', !row.productName && 'is-empty')} dir="auto">{row.productName || 'Unnamed product'}</span>
+                        {details ? <span className="bulk-row__details" dir="auto">{details}</span> : null}
+                        {row.description ? <span className="bulk-row__details" dir="auto">{row.description}</span> : null}
+                        <div className="bulk-row__chips">
+                          {entry.cleaning ? (
+                            <span className="chip"><LoaderCircle size={12} className="spin" aria-hidden="true" />Removing background</span>
+                          ) : null}
+                          {!entry.cleaning && entry.isCleaned ? <span className="chip chip--success">Background removed</span> : null}
+                          {!entry.cleaning && entry.photo && !entry.isCleaned ? <span className="chip chip--success" title={entry.photo.name}>Photo matched</span> : null}
+                          {entry.missingFile ? <span className="chip chip--danger">Photo “{entry.missingFile}” not found</span> : null}
+                          {!entry.photo && !entry.missingFile ? <span className="chip">No photo</span> : null}
+                          {entry.issues.map((issue) => <span key={issue} className="chip chip--warning">{issue}</span>)}
+                          {entry.error ? <span className="chip chip--danger">Background removal failed</span> : null}
+                        </div>
+                        {entry.error ? <span className="bulk-row__error">{entry.error}</span> : null}
+                      </div>
+                      <div className="bulk-row__actions">
+                        {entry.isCleaned ? (
+                          <IconButton label="Restore the original photo" size="sm" onClick={() => restoreOriginal(entry.photo.id)} disabled={busy}>
+                            <Undo2 size={16} />
+                          </IconButton>
+                        ) : null}
+                        <FileButton size="sm" variant="ghost" accept={IMAGE_ACCEPT} onFiles={(files) => addPhotos(files, row.id)} disabled={busy} icon={<ImagePlus size={16} />}>
+                          {entry.photo ? 'Change photo' : 'Choose photo'}
+                        </FileButton>
+                        {fill ? null : (
+                          <Button size="sm" icon={<PencilLine size={16} />} onClick={() => applyRow(entry)} disabled={busy}>Use in editor</Button>
+                        )}
+                        <IconButton label={`Remove ${row.productName || 'this product'} from the batch`} size="sm" onClick={() => removeRow(row.id)} disabled={busy}>
+                          <X size={16} />
+                        </IconButton>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <div className="empty-state bulk-empty">
+                <strong>No products yet</strong>
+                {photos.length ? (
+                  <>
+                    <span>{plural(photos.length, 'photo')} uploaded. Add a CSV, or start from the photo names and fill in prices later.</span>
+                    <Button size="sm" onClick={rowsFromPhotos} disabled={busy}>Create products from photo names</Button>
+                  </>
+                ) : (
+                  <span>Choose a CSV file to list your products here. Not sure about the format? Download the sample CSV.</span>
+                )}
+              </div>
+            )}
+          </section>
+
+          {dragging ? <div className="bulk-dropzone" aria-hidden="true">Drop a CSV file and photos to add them</div> : null}
         </div>
-    );
-};
+      </Modal>
 
-export default BulkManager;
+      {renderData ? createPortal(
+        <div className="bulk-render-host" aria-hidden="true">
+          <div ref={renderRef} style={{ width: paper.width, height: paper.height }}>
+            <FlyerCanvas data={renderData} brand={brand} />
+          </div>
+        </div>,
+        document.body,
+      ) : null}
+    </>
+  );
+}

@@ -1,0 +1,1815 @@
+/*
+ * Single-flyer templates.
+ *
+ * The canvas root is a size container. Every dimension is written in the
+ * design unit --u (1/384 of the flyer's short edge), so the same rules fit a
+ * shelf talker, A5, A4, a square post, a story, landscape, and a talker on a 3- or 4-per-page sheet.
+ * Wide formats (square and landscape) switch to photo-left / text-right.
+ *
+ * Layout blocks: .fc-head, .fc-stage (holds the image slot), .fc-body, .fc-foot.
+ * Shared looks are chosen with data-head / data-align / data-price on the root;
+ * colours and ornaments are set per template at the end of the file.
+ */
+
+.flyer-canvas {
+  container-type: size;
+  position: relative;
+  overflow: hidden;
+  background: #fff;
+  color: #1a1a1a;
+  line-height: 1.2;
+  text-align: center;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+  --fc-accent: var(--brand-accent, #e63946);
+  --fc-on-accent: var(--brand-on-accent, #fff);
+}
+
+.flyer-canvas[data-embedded] {
+  width: 100%;
+  height: 100%;
+}
+
+/* ---------- skeleton ---------- */
+
+.flyer-canvas .fc-inner {
+  --u: calc(100cqmin / 384);
+  --k: 1;
+  --tall: 1;
+  --pad: calc(22 * var(--u));
+  --frame: 0px;
+  --body-inset: 0px;
+  --body-w: calc(100cqw - 2 * var(--pad) - 2 * var(--frame) - var(--body-inset));
+  --bg: #fff;
+  --ink: #1a1a1a;
+  --muted: #6b7280;
+  --name: var(--ink);
+  --price: var(--fc-accent);
+  --bar-bg: var(--fc-accent);
+  --bar-ink: var(--fc-on-accent);
+  --badge-bg: var(--fc-accent);
+  --badge-ink: var(--fc-on-accent);
+  --foot-ink: var(--muted);
+  --foot-bg: transparent;
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  grid-template-areas: "head" "stage" "body" "foot";
+  border: var(--frame) solid var(--frame-color, transparent);
+  background: var(--bg);
+  color: var(--ink);
+  font-size: calc(14 * var(--u));
+}
+
+@container (min-aspect-ratio: 1/1) {
+  .flyer-canvas .fc-inner {
+    --k: 0.88;
+    --body-w: calc(54cqw - 1.5 * var(--pad) - 2 * var(--frame) - var(--body-inset));
+    grid-template-columns: minmax(0, 46fr) minmax(0, 54fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas: "head head" "stage body" "foot foot";
+  }
+
+  .flyer-canvas .fc-stage {
+    padding-inline-end: calc(0.5 * var(--pad));
+  }
+
+  .flyer-canvas .fc-body {
+    align-self: center;
+    padding-block: calc(8 * var(--u));
+    padding-inline-start: calc(0.5 * var(--pad));
+  }
+}
+
+/* Tall, narrow slots (a talker on a 3-per-page sheet is about 92 × 200 mm):
+   there is height to spare, and a photo box that took all of it would be
+   mostly empty around an ordinary product photo. So the spare height is
+   shared: the text block gets two fifths of it and sits centred there, the
+   type is set a step larger (--k) with name and price larger again (--tall),
+   and a long product name may run to three lines. Name and price stay capped
+   by the slot's width, so nothing is pushed out of the talker. */
+@container (max-aspect-ratio: 1/2) {
+  .flyer-canvas .fc-inner {
+    --k: 1.14;
+    --tall: 1.25;
+    grid-template-rows: auto minmax(0, 3fr) minmax(min-content, 2fr) auto;
+  }
+
+  .flyer-canvas .fc-body {
+    justify-content: center;
+    gap: calc(9 * var(--u));
+  }
+
+  .flyer-canvas .fc-name.fc-clamp {
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+  }
+}
+
+.flyer-canvas .fc-decor {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.flyer-canvas .fc-art {
+  position: absolute;
+  display: block;
+  max-width: none;
+  fill: currentColor;
+}
+
+.flyer-canvas .fc-head,
+.flyer-canvas .fc-stage,
+.flyer-canvas .fc-body,
+.flyer-canvas .fc-foot {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+}
+
+.flyer-canvas .fc-clamp {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- header ---------- */
+
+.flyer-canvas .fc-head {
+  grid-area: head;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(6 * var(--u));
+  padding: calc(14 * var(--u)) var(--pad) calc(4 * var(--u));
+}
+
+.flyer-canvas[data-head="bar"] .fc-head {
+  min-height: calc(46 * var(--u));
+  padding: calc(9 * var(--u)) var(--pad);
+  background: var(--bar-bg);
+  color: var(--bar-ink);
+}
+
+.flyer-canvas[data-head="split"] .fc-head {
+  flex-direction: row;
+  justify-content: space-between;
+  gap: calc(12 * var(--u));
+  text-align: start;
+}
+
+.flyer-canvas .fc-brand-field {
+  display: inline-flex;
+  max-width: 100%;
+  min-width: 0;
+  align-items: inherit;
+}
+
+.flyer-canvas .fc-brand {
+  --flyer-logo-height: calc(30 * var(--u));
+  --flyer-logo-max-width: calc(150 * var(--u));
+  align-items: center;
+  font-size: calc(14 * var(--u));
+  line-height: 1.15;
+}
+
+.flyer-canvas .fc-headline {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(8 * var(--u));
+  max-width: 100%;
+  font-size: calc(22 * var(--u) * var(--k) * var(--fit, 1));
+  font-weight: 900;
+  line-height: 1.1;
+  text-transform: uppercase;
+}
+
+.flyer-canvas .fc-headline-text {
+  min-width: 0;
+}
+
+.flyer-canvas .fc-headline--kicker {
+  justify-content: flex-start;
+  color: var(--fc-accent);
+  font-size: calc(13 * var(--u) * var(--k));
+  font-weight: 800;
+}
+
+.flyer-canvas .fc-icon {
+  flex: none;
+  width: 1em;
+  height: 1em;
+  fill: currentColor;
+}
+
+/* ---------- image stage ---------- */
+
+.flyer-canvas .fc-stage {
+  grid-area: stage;
+  display: flex;
+  min-height: 0;
+  padding: calc(8 * var(--u)) var(--pad);
+}
+
+.flyer-canvas .fc-slot {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+}
+
+.flyer-canvas .fc-stage-art {
+  position: absolute;
+  display: block;
+  max-width: none;
+  fill: currentColor;
+  pointer-events: none;
+}
+
+.flyer-canvas .fc-image-box {
+  position: absolute;
+}
+
+.flyer-canvas .fc-image-box img {
+  max-width: none;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.flyer-canvas[data-interactive] .fc-slot {
+  touch-action: none;
+}
+
+.flyer-canvas[data-interactive] .fc-image-box img {
+  pointer-events: auto;
+  cursor: grab;
+}
+
+.flyer-canvas[data-interactive] .fc-image-box img:active {
+  cursor: grabbing;
+}
+
+.flyer-canvas .fc-selection {
+  position: absolute;
+  inset: 0;
+  border: calc(1.5 * var(--u)) dashed #2563eb;
+  border-radius: calc(4 * var(--u));
+  box-shadow: 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.7) inset;
+  pointer-events: none;
+}
+
+/* ---------- badge ---------- */
+
+.flyer-canvas .fc-badge {
+  z-index: 2;
+  flex: none;
+  max-width: 48%;
+  padding: calc(6 * var(--u)) calc(12 * var(--u));
+  border-radius: calc(999 * var(--u));
+  background: var(--badge-bg);
+  color: var(--badge-ink);
+  font-size: calc(15 * var(--u) * var(--k) * var(--fit, 1));
+  font-weight: 900;
+  line-height: 1.1;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.flyer-canvas .fc-stage .fc-badge {
+  position: absolute;
+  top: calc(8 * var(--u));
+  inset-inline-end: var(--pad);
+}
+
+/* ---------- body ---------- */
+
+.flyer-canvas .fc-body {
+  grid-area: body;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(5 * var(--u));
+  padding: calc(4 * var(--u)) var(--pad) calc(12 * var(--u));
+}
+
+.flyer-canvas .fc-body:empty {
+  display: none;
+}
+
+.flyer-canvas .fc-name {
+  --name-size: calc(30 * var(--u) * var(--k) * var(--tall));
+  max-width: 100%;
+  color: var(--name);
+  font-size: min(var(--name-size), max(calc(var(--name-size) * 0.6), calc(var(--body-w) * 1.7 / var(--name-ems, 8))));
+  font-weight: 900;
+  line-height: 1.14;
+}
+
+.flyer-canvas .fc-desc {
+  max-width: 100%;
+  color: var(--muted);
+  font-size: calc(13 * var(--u) * var(--k));
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+/* Italic descriptions: the clamp box clips whatever leans over its edge, so
+   leave room for the slant of the last letter. */
+.flyer-canvas[data-template="organic"] .fc-desc,
+.flyer-canvas[data-template="manager"] .fc-desc,
+.flyer-canvas[data-template="iftar"] .fc-desc {
+  padding-inline: 0.18em;
+}
+
+.flyer-canvas .fc-pricing {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(3 * var(--u));
+  max-width: 100%;
+  margin-top: calc(3 * var(--u));
+}
+
+.flyer-canvas .fc-was {
+  color: var(--muted);
+  font-size: calc(15 * var(--u) * var(--k));
+  font-weight: 700;
+  line-height: 1.1;
+  text-decoration: line-through;
+}
+
+.flyer-canvas .fc-price {
+  --price-size: calc(60 * var(--u) * var(--k) * var(--tall));
+  --price-pad: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.04em 0.14em;
+  max-width: 100%;
+  color: var(--price);
+  font-size: min(var(--price-size), calc(var(--body-w) / (var(--price-ems, 4) + var(--price-pad))));
+  font-weight: 900;
+  line-height: 1;
+}
+
+.flyer-canvas .fc-price--text {
+  font-size: min(var(--price-size), max(calc(var(--price-size) * 0.45), calc(var(--body-w) / (var(--price-ems, 4) + var(--price-pad)))));
+  line-height: 1.05;
+}
+
+.flyer-canvas .fc-price-main {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.12em;
+  min-width: 0;
+}
+
+.flyer-canvas .fc-price--text .fc-price-main {
+  display: -webkit-box;
+}
+
+.flyer-canvas .fc-amt {
+  white-space: nowrap;
+}
+
+.flyer-canvas .fc-cur {
+  font-size: 0.38em;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.flyer-canvas .fc-unit {
+  color: var(--unit, inherit);
+  font-size: 0.26em;
+  font-weight: 700;
+  line-height: 1.2;
+  opacity: 0.85;
+}
+
+/* Boxed price looks */
+.flyer-canvas[data-price="box"] .fc-price,
+.flyer-canvas[data-price="pill"] .fc-price,
+.flyer-canvas[data-price="tag"] .fc-price,
+.flyer-canvas[data-price="outline"] .fc-price {
+  --price-size: calc(50 * var(--u) * var(--k) * var(--tall));
+  --price-pad: 0.8;
+  padding: 0.16em 0.36em;
+  border-radius: calc(10 * var(--u));
+  background: var(--price-bg, var(--fc-accent));
+  color: var(--price-ink, var(--fc-on-accent));
+}
+
+.flyer-canvas[data-price="pill"] .fc-price {
+  border-radius: calc(999 * var(--u));
+}
+
+.flyer-canvas[data-price="tag"] .fc-price {
+  border-radius: calc(6 * var(--u));
+  transform: rotate(-2deg);
+}
+
+.flyer-canvas[data-price="outline"] .fc-price {
+  border: calc(1.5 * var(--u)) solid var(--price-line, currentColor);
+}
+
+/* Left-aligned designs */
+.flyer-canvas[data-align="start"] .fc-body {
+  align-items: flex-start;
+  text-align: start;
+}
+
+.flyer-canvas[data-align="start"] .fc-pricing {
+  align-items: flex-start;
+}
+
+.flyer-canvas[data-align="start"] .fc-price {
+  justify-content: flex-start;
+}
+
+/* ---------- footer ---------- */
+
+.flyer-canvas .fc-foot {
+  grid-area: foot;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(12 * var(--u));
+  min-height: calc(34 * var(--u));
+  padding: calc(7 * var(--u)) var(--pad);
+  background: var(--foot-bg);
+  color: var(--foot-ink);
+  font-size: calc(11 * var(--u));
+  line-height: 1.2;
+  text-align: start;
+}
+
+.flyer-canvas .fc-foot .fc-brand-field {
+  flex: 0 1 auto;
+  max-width: 58%;
+}
+
+.flyer-canvas .fc-foot .fc-brand {
+  --flyer-logo-height: calc(24 * var(--u));
+  --flyer-logo-max-width: calc(130 * var(--u));
+  align-items: flex-start;
+  font-size: calc(13 * var(--u));
+}
+
+.flyer-canvas .fc-foot-text {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: calc(1 * var(--u));
+  min-width: 0;
+  text-align: end;
+}
+
+.flyer-canvas .fc-foot-text:only-child {
+  align-items: center;
+  text-align: center;
+}
+
+.flyer-canvas .fc-note {
+  font-weight: 700;
+}
+
+/* Artwork that stands on the top edge of the footer */
+.flyer-canvas .fc-foot-art {
+  position: absolute;
+  bottom: calc(100% - 0.5px);
+  left: 0;
+  display: block;
+  width: 100%;
+  max-width: none;
+  height: calc(30 * var(--u));
+  fill: currentColor;
+  pointer-events: none;
+}
+
+.flyer-canvas .fc-validity {
+  font-weight: 500;
+}
+
+/* ---------- editor-only cues ---------- */
+
+.flyer-canvas .fc-placeholder {
+  font-style: italic;
+  opacity: 0.45;
+}
+
+.flyer-canvas .fc-name.fc-placeholder {
+  font-size: calc(24 * var(--u) * var(--k));
+}
+
+.flyer-canvas .fc-price.fc-placeholder {
+  font-size: calc(34 * var(--u) * var(--k));
+}
+
+.flyer-canvas[data-interactive] [data-field] {
+  cursor: pointer;
+}
+
+.flyer-canvas[data-interactive] [data-field]:hover {
+  outline: calc(1.5 * var(--u)) dashed rgba(37, 99, 235, 0.75);
+  outline-offset: calc(2 * var(--u));
+}
+
+/* ---------- shared detail: raised decimals ----------
+   The cents are set small beside the top of the whole number and the unit
+   tucks in underneath them, so the price reads as one compact block. */
+
+.flyer-canvas[data-decimals="raised"] .fc-amt {
+  display: inline-flex;
+  align-items: flex-start;
+}
+
+.flyer-canvas[data-decimals="raised"] .fc-side {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.05em;
+  padding-top: 0.06em;
+  text-align: start;
+}
+
+.flyer-canvas[data-decimals="raised"] .fc-frac {
+  font-size: 0.5em;
+  line-height: 1;
+}
+
+.flyer-canvas[data-decimals="raised"] .fc-side .fc-unit {
+  max-width: 9em;
+  white-space: normal;
+}
+
+/* =====================================================================
+   Everyday
+   ===================================================================== */
+
+/* Clean */
+.flyer-canvas[data-template="minimal"] .fc-inner {
+  --price: #111827;
+}
+
+.flyer-canvas[data-template="minimal"] .fc-head {
+  margin-inline: var(--pad);
+  padding: calc(16 * var(--u)) 0 calc(10 * var(--u));
+  border-bottom: calc(2 * var(--u)) solid var(--fc-accent);
+}
+
+.flyer-canvas[data-template="minimal"] .fc-headline {
+  color: var(--fc-accent);
+  font-size: calc(13 * var(--u) * var(--k) * var(--fit, 1));
+  font-weight: 800;
+}
+
+.flyer-canvas[data-template="minimal"] .fc-name {
+  font-weight: 800;
+}
+
+.flyer-canvas[data-template="minimal"] .fc-cur {
+  color: var(--fc-accent);
+}
+
+.flyer-canvas[data-template="minimal"] .fc-foot {
+  margin-inline: var(--pad);
+  padding-inline: 0;
+  border-top: calc(1 * var(--u)) solid #e5e7eb;
+}
+
+/* New Arrival */
+.flyer-canvas[data-template="new"] .fc-inner {
+  --bg: #f1f6fd;
+  --name: #0f2a4a;
+  --muted: #5b6b80;
+  --foot-ink: #0f2a4a;
+}
+
+.flyer-canvas[data-template="new"] .fc-head {
+  align-items: flex-start;
+  border-end-end-radius: calc(26 * var(--u));
+}
+
+.flyer-canvas[data-template="new"] .fc-stage {
+  padding-block: calc(12 * var(--u)) calc(8 * var(--u));
+}
+
+.flyer-canvas[data-template="new"] .fc-slot {
+  border: calc(1.5 * var(--u)) solid #d5e3f5;
+  border-radius: calc(16 * var(--u));
+  background: #fff;
+}
+
+.flyer-canvas[data-template="new"] .fc-stage .fc-badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  top: calc(2 * var(--u));
+  width: calc(62 * var(--u));
+  height: calc(62 * var(--u));
+  max-width: none;
+  padding: calc(4 * var(--u));
+  border: calc(2 * var(--u)) solid #fff;
+  font-size: calc(13 * var(--u) * var(--fit, 1));
+  transform: rotate(8deg);
+}
+
+/* Fresh & Natural */
+.flyer-canvas[data-template="organic"] .fc-inner {
+  --bg: #f6f1e1;
+  --frame: calc(3 * var(--u));
+  --frame-color: #2f6b3a;
+  --ink: #23452a;
+  --muted: #5d6b55;
+  --foot-bg: #2f6b3a;
+  --foot-ink: #f6f1e1;
+}
+
+.flyer-canvas[data-template="organic"] .fc-decor {
+  color: #2f6b3a;
+}
+
+.flyer-canvas[data-template="organic"] .fc-art--a {
+  top: calc(-28 * var(--u));
+  right: calc(-30 * var(--u));
+  width: calc(130 * var(--u));
+  opacity: 0.1;
+}
+
+.flyer-canvas[data-template="organic"] .fc-art--b {
+  bottom: calc(40 * var(--u));
+  left: calc(-36 * var(--u));
+  width: calc(120 * var(--u));
+  opacity: 0.08;
+  transform: rotate(180deg);
+}
+
+.flyer-canvas[data-template="organic"] .fc-headline {
+  color: #2f6b3a;
+  font-style: italic;
+  font-weight: 800;
+  text-transform: none;
+  font-size: calc(24 * var(--u) * var(--k) * var(--fit, 1));
+}
+
+.flyer-canvas[data-template="organic"] .fc-desc {
+  font-style: italic;
+}
+
+/* Healthy Choice */
+.flyer-canvas[data-template="healthy"] .fc-inner {
+  --bg: #e9f6ed;
+  --name: #1b5e20;
+  --muted: #4b6a52;
+  --foot-ink: #1b5e20;
+}
+
+.flyer-canvas[data-template="healthy"] .fc-headline {
+  padding: calc(7 * var(--u)) calc(18 * var(--u));
+  border: calc(1.5 * var(--u)) solid #43a047;
+  border-radius: calc(999 * var(--u));
+  background: #fff;
+  color: #2e7d32;
+  font-size: calc(17 * var(--u) * var(--k) * var(--fit, 1));
+}
+
+.flyer-canvas[data-template="healthy"] .fc-icon {
+  color: var(--fc-accent);
+}
+
+.flyer-canvas[data-template="healthy"] .fc-stage-art {
+  inset: 3%;
+  background: radial-gradient(circle closest-side, #fff 99%, transparent 100%);
+}
+
+.flyer-canvas[data-template="healthy"] .fc-foot {
+  border-top: calc(1 * var(--u)) solid #b7dcc0;
+}
+
+/* Staff Pick */
+.flyer-canvas[data-template="manager"] .fc-inner {
+  --bg: #fff8e6;
+  --frame: calc(3 * var(--u));
+  --frame-color: #6d4c41;
+  --bar-bg: #6d4c41;
+  --bar-ink: #ffe9b0;
+  --name: #3e2723;
+  --muted: #6d4c41;
+  --foot-ink: #5d4037;
+}
+
+.flyer-canvas[data-template="manager"] .fc-icon {
+  width: 0.8em;
+  height: 0.8em;
+}
+
+.flyer-canvas[data-template="manager"] .fc-desc {
+  font-size: calc(14 * var(--u) * var(--k));
+  font-style: italic;
+}
+
+.flyer-canvas[data-template="manager"] .fc-foot {
+  margin-inline: var(--pad);
+  padding-inline: 0;
+  border-top: calc(1.5 * var(--u)) dashed #bfa58f;
+}
+
+/* Member Price */
+.flyer-canvas[data-template="member"] .fc-inner {
+  --bg: #1b1b1f;
+  --ink: #f5f5f5;
+  --muted: #a8a8b3;
+  --price: #f0cf7a;
+  --bar-bg: #e8c26a;
+  --bar-ink: #1b1b1f;
+  --foot-ink: #e8c26a;
+}
+
+.flyer-canvas[data-template="member"] .fc-head {
+  background: linear-gradient(100deg, #c9a03d, #f3d98a 50%, #c9a03d);
+}
+
+.flyer-canvas[data-template="member"] .fc-stage {
+  padding-block: calc(12 * var(--u)) calc(8 * var(--u));
+}
+
+.flyer-canvas[data-template="member"] .fc-slot {
+  border: calc(1 * var(--u)) solid rgba(232, 194, 106, 0.4);
+  border-radius: calc(14 * var(--u));
+  background: #25252b;
+}
+
+.flyer-canvas[data-template="member"] .fc-foot {
+  margin-inline: var(--pad);
+  padding-inline: 0;
+  border-top: calc(1 * var(--u)) solid rgba(232, 194, 106, 0.45);
+}
+
+/* Modern Stripe */
+.flyer-canvas[data-template="stripe"] .fc-inner {
+  --pad: calc(26 * var(--u));
+  --name: #111827;
+  --foot-ink: #6b7280;
+  padding-inline-start: calc(12 * var(--u));
+  --body-inset: calc(12 * var(--u));
+}
+
+.flyer-canvas[data-template="stripe"] .fc-art--a {
+  top: 0;
+  bottom: 0;
+  inset-inline-start: 0;
+  width: calc(12 * var(--u));
+  background: var(--fc-accent);
+}
+
+.flyer-canvas[data-template="stripe"] .fc-head {
+  align-items: flex-end;
+  padding-top: calc(18 * var(--u));
+}
+
+.flyer-canvas[data-template="stripe"] .fc-headline {
+  color: var(--fc-accent);
+  font-size: calc(24 * var(--u) * var(--k) * var(--fit, 1));
+  font-weight: 400;
+  text-transform: none;
+}
+
+.flyer-canvas[data-template="stripe"] .fc-name {
+  --name-size: calc(34 * var(--u) * var(--k) * var(--tall));
+  line-height: 1.05;
+}
+
+.flyer-canvas[data-template="stripe"] .fc-stage .fc-badge {
+  border-radius: 0;
+}
+
+.flyer-canvas[data-template="stripe"] .fc-foot {
+  text-transform: uppercase;
+}
+
+/* Patterned Border */
+.flyer-canvas[data-template="border"] .fc-inner {
+  --bg: #fbf5df;
+  --ink: #3b2206;
+  --muted: #7a5a2e;
+  --price: #b45309;
+  --foot-ink: #713f12;
+}
+
+.flyer-canvas[data-template="border"] .fc-art {
+  left: 0;
+  right: 0;
+  height: calc(20 * var(--u));
+  background-color: #f3e6b8;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cg fill='none' stroke='%23a8771c' stroke-width='2'%3E%3Crect x='10' y='10' width='20' height='20'/%3E%3Crect x='10' y='10' width='20' height='20' transform='rotate(45 20 20)'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: calc(20 * var(--u)) calc(20 * var(--u));
+}
+
+.flyer-canvas[data-template="border"] .fc-art--a {
+  top: 0;
+}
+
+.flyer-canvas[data-template="border"] .fc-art--b {
+  bottom: 0;
+}
+
+.flyer-canvas[data-template="border"] .fc-head {
+  align-items: flex-start;
+  margin-inline: var(--pad);
+  padding: calc(32 * var(--u)) 0 calc(8 * var(--u));
+  border-bottom: calc(2 * var(--u)) solid #854d0e;
+  color: #854d0e;
+}
+
+.flyer-canvas[data-template="border"] .fc-stage .fc-badge {
+  border-radius: calc(4 * var(--u));
+}
+
+.flyer-canvas[data-template="border"] .fc-foot {
+  padding-bottom: calc(26 * var(--u));
+  font-style: italic;
+}
+
+/* =====================================================================
+   Promotions
+   ===================================================================== */
+
+/* Price Drop */
+.flyer-canvas[data-template="discount"] .fc-inner {
+  --name: #14213d;
+  --foot-bg: #14213d;
+  --foot-ink: #fff;
+}
+
+.flyer-canvas[data-template="discount"] .fc-head {
+  min-height: calc(50 * var(--u));
+  padding-block: calc(10 * var(--u));
+  border-bottom: calc(3 * var(--u)) solid var(--fc-accent);
+  background: #f6f7f9;
+  color: #14213d;
+}
+
+.flyer-canvas[data-template="discount"] .fc-head .fc-brand {
+  align-items: flex-start;
+}
+
+.flyer-canvas[data-template="discount"] .fc-badge {
+  margin-inline-start: auto;
+  border-radius: calc(8 * var(--u));
+  font-size: calc(17 * var(--u) * var(--k) * var(--fit, 1));
+}
+
+.flyer-canvas[data-template="discount"] .fc-name {
+  text-transform: uppercase;
+}
+
+.flyer-canvas[data-template="discount"] .fc-price {
+  --price-size: calc(66 * var(--u) * var(--k) * var(--tall));
+}
+
+/* Hot Deal */
+.flyer-canvas[data-template="bold"] .fc-inner {
+  --bg: #111;
+  --ink: #fff;
+  --muted: #c4c4c4;
+  --badge-bg: #ffd60a;
+  --badge-ink: #111;
+  --foot-ink: #d4d4d4;
+}
+
+.flyer-canvas[data-template="bold"] .fc-head {
+  gap: calc(8 * var(--u));
+  padding-bottom: 0;
+}
+
+.flyer-canvas[data-template="bold"] .fc-headline {
+  align-self: stretch;
+  padding: calc(8 * var(--u)) calc(12 * var(--u));
+  background: var(--fc-accent);
+  color: var(--fc-on-accent);
+  font-size: calc(28 * var(--u) * var(--k) * var(--fit, 1));
+  transform: rotate(-1.5deg);
+}
+
+.flyer-canvas[data-template="bold"] .fc-stage .fc-badge {
+  border-radius: calc(6 * var(--u));
+  transform: rotate(6deg);
+}
+
+.flyer-canvas[data-template="bold"] .fc-name {
+  text-transform: uppercase;
+}
+
+.flyer-canvas[data-template="bold"] .fc-pricing,
+.flyer-canvas[data-template="bold"] .fc-price {
+  align-self: stretch;
+}
+
+.flyer-canvas[data-template="bold"] .fc-foot {
+  margin-inline: var(--pad);
+  padding-inline: 0;
+  border-top: calc(1 * var(--u)) solid #3a3a3a;
+}
+
+/* Multi-buy */
+.flyer-canvas[data-template="bogo"] .fc-inner {
+  --bg: #ffd400;
+  --frame: calc(7 * var(--u));
+  --frame-color: var(--fc-accent);
+  --ink: #141414;
+  --muted: #3d3300;
+  --price-bg: #fff;
+  --price-ink: var(--fc-accent);
+  --foot-ink: #141414;
+}
+
+.flyer-canvas[data-template="bogo"] .fc-headline {
+  font-size: calc(27 * var(--u) * var(--k) * var(--fit, 1));
+}
+
+.flyer-canvas[data-template="bogo"] .fc-price {
+  border: calc(2 * var(--u)) solid #141414;
+  border-radius: calc(14 * var(--u));
+}
+
+.flyer-canvas[data-template="bogo"] .fc-stage .fc-badge {
+  border: calc(2 * var(--u)) solid #141414;
+  transform: rotate(-6deg);
+}
+
+/* Flash Sale */
+.flyer-canvas[data-template="flash"] .fc-inner {
+  --bg: #16122b;
+  --ink: #fff;
+  --muted: #c9c5dd;
+  --price: #ffd60a;
+  --bar-bg: #ffd60a;
+  --bar-ink: #16122b;
+  --foot-bg: #241e45;
+  --foot-ink: #fff;
+  background-image: repeating-linear-gradient(115deg, rgba(255, 255, 255, 0.035) 0 calc(18 * var(--u)), transparent calc(18 * var(--u)) calc(44 * var(--u)));
+}
+
+.flyer-canvas[data-template="flash"] .fc-head {
+  clip-path: polygon(0 0, 100% 0, 100% 78%, 0 100%);
+  padding-bottom: calc(15 * var(--u));
+}
+
+.flyer-canvas[data-template="flash"] .fc-headline {
+  font-size: calc(26 * var(--u) * var(--k) * var(--fit, 1));
+  font-style: italic;
+}
+
+.flyer-canvas[data-template="flash"] .fc-name {
+  text-transform: uppercase;
+}
+
+/* Clearance */
+.flyer-canvas[data-template="clearance"] .fc-inner {
+  --bg: #121212;
+  --ink: #fff;
+  --muted: #c9c9c9;
+  --price: #ffd400;
+  --foot-ink: #ffd400;
+}
+
+.flyer-canvas[data-template="clearance"] .fc-art {
+  left: 0;
+  right: 0;
+  height: calc(12 * var(--u));
+  background: repeating-linear-gradient(-45deg, #ffd400 0 calc(10 * var(--u)), #121212 calc(10 * var(--u)) calc(20 * var(--u)));
+}
+
+.flyer-canvas[data-template="clearance"] .fc-art--a {
+  top: 0;
+}
+
+.flyer-canvas[data-template="clearance"] .fc-art--b {
+  bottom: 0;
+}
+
+.flyer-canvas[data-template="clearance"] .fc-head {
+  padding-top: calc(24 * var(--u));
+}
+
+.flyer-canvas[data-template="clearance"] .fc-headline {
+  color: #ffd400;
+  font-size: calc(34 * var(--u) * var(--k) * var(--fit, 1));
+}
+
+.flyer-canvas[data-template="clearance"] .fc-name {
+  text-transform: uppercase;
+}
+
+.flyer-canvas[data-template="clearance"] .fc-foot {
+  margin-inline: var(--pad);
+  margin-bottom: calc(12 * var(--u));
+  padding-inline: 0;
+  border-top: calc(1 * var(--u)) solid rgba(255, 212, 0, 0.5);
+}
+
+/* Weekend Offer */
+.flyer-canvas[data-template="weekend"] .fc-inner {
+  --name: #111827;
+  --muted: #4b5563;
+  --bar-bg: #111827;
+  --bar-ink: #fff;
+  --price-bg: var(--fc-accent);
+  --price-ink: var(--fc-on-accent);
+  --foot-ink: #111827;
+}
+
+.flyer-canvas[data-template="weekend"] .fc-art--a {
+  right: calc(-80 * var(--u));
+  bottom: calc(-80 * var(--u));
+  width: calc(250 * var(--u));
+  height: calc(250 * var(--u));
+  border-radius: 50%;
+  background: var(--fc-accent);
+  opacity: 0.12;
+}
+
+.flyer-canvas[data-template="weekend"] .fc-head {
+  align-items: flex-start;
+  border-bottom: calc(6 * var(--u)) solid var(--fc-accent);
+}
+
+.flyer-canvas[data-template="weekend"] .fc-headline {
+  font-size: calc(26 * var(--u) * var(--k) * var(--fit, 1));
+  font-style: italic;
+}
+
+.flyer-canvas[data-template="weekend"] .fc-stage .fc-badge {
+  border-radius: calc(6 * var(--u));
+  transform: rotate(4deg);
+}
+
+.flyer-canvas[data-template="weekend"] .fc-foot {
+  margin-inline: var(--pad);
+  padding-inline: 0;
+  border-top: calc(1.5 * var(--u)) solid #111827;
+}
+
+/* Exclusive Offer */
+.flyer-canvas[data-template="royal"] .fc-inner {
+  --bg: #3b1a78;
+  --pad: calc(28 * var(--u));
+  --ink: #fff;
+  --muted: #d9ccf2;
+  --price-bg: #fbbf24;
+  --price-ink: #3b1a78;
+  --badge-bg: #fbbf24;
+  --badge-ink: #3b1a78;
+  --foot-ink: #fbbf24;
+}
+
+.flyer-canvas[data-template="royal"] .fc-art--a {
+  inset: calc(10 * var(--u));
+  border: calc(1 * var(--u)) solid rgba(251, 191, 36, 0.6);
+  outline: calc(1 * var(--u)) solid rgba(251, 191, 36, 0.25);
+  outline-offset: calc(-5 * var(--u));
+}
+
+.flyer-canvas[data-template="royal"] .fc-head {
+  padding-top: calc(26 * var(--u));
+}
+
+.flyer-canvas[data-template="royal"] .fc-headline {
+  padding-bottom: calc(7 * var(--u));
+  border-bottom: calc(1 * var(--u)) solid #fbbf24;
+  color: #fbbf24;
+}
+
+.flyer-canvas[data-template="royal"] .fc-price {
+  border-radius: 0 calc(18 * var(--u));
+}
+
+.flyer-canvas[data-template="royal"] .fc-stage .fc-badge {
+  border-radius: 0 calc(10 * var(--u));
+}
+
+.flyer-canvas[data-template="royal"] .fc-foot {
+  padding-bottom: calc(18 * var(--u));
+}
+
+/* Midnight Sale */
+.flyer-canvas[data-template="midnight"] .fc-inner {
+  --bg: #08101e;
+  --ink: #fff;
+  --muted: #a9b8d0;
+  --price-bg: #dbeafe;
+  --price-ink: #08101e;
+  --badge-bg: #facc15;
+  --badge-ink: #08101e;
+  --foot-ink: #a9b8d0;
+  background-image: radial-gradient(120% 70% at 50% 0%, #1b3355 0%, #08101e 70%);
+}
+
+.flyer-canvas[data-template="midnight"] .fc-head {
+  padding-top: calc(22 * var(--u));
+}
+
+.flyer-canvas[data-template="midnight"] .fc-headline {
+  color: #dbeafe;
+  font-size: calc(22 * var(--u) * var(--k) * var(--fit, 1));
+}
+
+.flyer-canvas[data-template="midnight"] .fc-stage-art {
+  inset: 0;
+  background: radial-gradient(circle closest-side, #f8fafc 0%, #dbe3ee 55%, #b4c0d0 86%, rgba(180, 192, 208, 0.25) 88%, transparent 100%);
+  opacity: 0.92;
+}
+
+.flyer-canvas[data-template="midnight"] .fc-name {
+  font-weight: 700;
+}
+
+.flyer-canvas[data-template="midnight"] .fc-foot {
+  margin-inline: var(--pad);
+  padding-inline: 0;
+  border-top: calc(1 * var(--u)) solid #24344d;
+}
+
+/* =====================================================================
+   Seasonal
+   ===================================================================== */
+
+/* Spring Blossom */
+.flyer-canvas[data-template="spring"] .fc-inner {
+  --bg: #fff1f3;
+  --name: #881337;
+  --muted: #9d5468;
+  --price: #e11d48;
+  --badge-bg: #e11d48;
+  --badge-ink: #fff;
+  --foot-ink: #9f1239;
+}
+
+.flyer-canvas[data-template="spring"] .fc-art-petal {
+  fill: #fda4af;
+}
+
+.flyer-canvas[data-template="spring"] .fc-art-core {
+  fill: #fde68a;
+}
+
+.flyer-canvas[data-template="spring"] .fc-art--a {
+  top: calc(-22 * var(--u));
+  left: calc(-22 * var(--u));
+  width: calc(84 * var(--u));
+  opacity: 0.75;
+}
+
+.flyer-canvas[data-template="spring"] .fc-art--b {
+  top: calc(34 * var(--u));
+  left: calc(30 * var(--u));
+  width: calc(30 * var(--u));
+  opacity: 0.5;
+}
+
+.flyer-canvas[data-template="spring"] .fc-art--c {
+  inset-inline-end: calc(-26 * var(--u));
+  bottom: calc(-26 * var(--u));
+  width: calc(96 * var(--u));
+  opacity: 0.75;
+}
+
+.flyer-canvas[data-template="spring"] .fc-art--d {
+  inset-inline-end: calc(46 * var(--u));
+  bottom: calc(40 * var(--u));
+  width: calc(26 * var(--u));
+  opacity: 0.45;
+}
+
+.flyer-canvas[data-template="spring"] .fc-head {
+  padding-top: calc(20 * var(--u));
+}
+
+.flyer-canvas[data-template="spring"] .fc-headline {
+  padding-bottom: calc(7 * var(--u));
+  border-bottom: calc(2 * var(--u)) dashed #fb7185;
+  color: #be123c;
+}
+
+.flyer-canvas[data-template="spring"] .fc-foot {
+  padding-inline-end: calc(64 * var(--u));
+}
+
+/* Summer Sunset */
+.flyer-canvas[data-template="summer"] .fc-inner {
+  --bg: #9a3412;
+  --ink: #fff;
+  --muted: #ffe3c2;
+  --price: #fde68a;
+  --badge-bg: #fde68a;
+  --badge-ink: #7c2d12;
+  --foot-ink: #fde68a;
+  background-image: linear-gradient(180deg, #f59e0b 0%, #ea580c 38%, #9a3412 72%, #5f1d0b 100%);
+}
+
+.flyer-canvas[data-template="summer"] .fc-head {
+  padding-top: calc(18 * var(--u));
+}
+
+.flyer-canvas[data-template="summer"] .fc-headline {
+  padding: calc(6 * var(--u)) calc(18 * var(--u));
+  border-radius: calc(999 * var(--u));
+  background: #7c2d12;
+  color: #fff;
+  font-size: calc(18 * var(--u) * var(--k) * var(--fit, 1));
+}
+
+.flyer-canvas[data-template="summer"] .fc-stage-art {
+  bottom: 0;
+  left: 50%;
+  width: 72%;
+  aspect-ratio: 2;
+  max-height: 80%;
+  border-radius: calc(999 * var(--u)) calc(999 * var(--u)) 0 0;
+  background: linear-gradient(180deg, #fde68a, #fbbf24);
+  opacity: 0.55;
+  transform: translateX(-50%);
+}
+
+.flyer-canvas[data-template="summer"] .fc-body {
+  padding-top: calc(10 * var(--u));
+}
+
+/* Back to School */
+.flyer-canvas[data-template="school"] .fc-inner {
+  --bg: #fffdf3;
+  --ink: #1e293b;
+  --name: #1e3a8a;
+  --muted: #475569;
+  --price-bg: #facc15;
+  --price-ink: #1e293b;
+  --badge-bg: #ef4444;
+  --badge-ink: #fff;
+  --foot-ink: #1e3a8a;
+  --body-inset: calc(24 * var(--u));
+  padding-inline-start: calc(24 * var(--u));
+  background-image: linear-gradient(#cfe0f7 calc(1 * var(--u)), transparent calc(1 * var(--u)));
+  background-size: 100% calc(24 * var(--u));
+}
+
+/* Margin line and punch holes of a notebook page */
+.flyer-canvas[data-template="school"] .fc-art--a {
+  top: 0;
+  bottom: 0;
+  inset-inline-start: calc(30 * var(--u));
+  width: calc(1.5 * var(--u));
+  background: #f87171;
+}
+
+.flyer-canvas[data-template="school"] .fc-art--b {
+  top: 0;
+  bottom: 0;
+  inset-inline-start: calc(9 * var(--u));
+  width: calc(12 * var(--u));
+  background: radial-gradient(circle closest-side, #d5dbe6 96%, transparent 100%) center / 100% 33.4%;
+}
+
+.flyer-canvas[data-template="school"] .fc-head {
+  align-items: flex-start;
+  padding-top: calc(20 * var(--u));
+}
+
+.flyer-canvas[data-template="school"] .fc-headline {
+  padding: calc(2 * var(--u)) calc(8 * var(--u));
+  background: linear-gradient(transparent 18%, #fde047 18%, #fde047 90%, transparent 90%);
+  color: #1e293b;
+  font-size: calc(25 * var(--u) * var(--k) * var(--fit, 1));
+  text-transform: none;
+  transform: rotate(-1.5deg);
+}
+
+.flyer-canvas[data-template="school"] .fc-stage .fc-badge {
+  border-radius: calc(4 * var(--u));
+  transform: rotate(5deg);
+}
+
+/* National Day */
+.flyer-canvas[data-template="national"] .fc-inner {
+  --name: #111827;
+  --muted: #4b5563;
+  --price-bg: var(--fc-accent);
+  --price-ink: var(--fc-on-accent);
+  --foot-bg: #111827;
+  --foot-ink: #fff;
+}
+
+.flyer-canvas[data-template="national"] .fc-art--a {
+  top: 0;
+  right: 0;
+  left: 0;
+  height: calc(18 * var(--u));
+  background: linear-gradient(var(--fc-accent) 50%, #111827 50%);
+}
+
+.flyer-canvas[data-template="national"] .fc-head {
+  padding-top: calc(30 * var(--u));
+}
+
+.flyer-canvas[data-template="national"] .fc-headline {
+  color: #111827;
+  font-size: calc(24 * var(--u) * var(--k) * var(--fit, 1));
+}
+
+.flyer-canvas[data-template="national"] .fc-icon {
+  width: 0.7em;
+  height: 0.7em;
+  color: var(--fc-accent);
+}
+
+.flyer-canvas[data-template="national"] .fc-stage-art {
+  inset: 2%;
+  background: radial-gradient(circle closest-side, var(--fc-accent) 99%, transparent 100%);
+  opacity: 0.12;
+}
+
+.flyer-canvas[data-template="national"] .fc-pricing,
+.flyer-canvas[data-template="national"] .fc-price {
+  align-self: stretch;
+}
+
+/* Festive Stars */
+.flyer-canvas[data-template="festive"] .fc-inner {
+  --bg: #05050a;
+  --ink: #fff;
+  --muted: #bdbdc9;
+  --price-bg: #14110a;
+  --price-ink: #ffd700;
+  --price-line: #ffd700;
+  --badge-bg: #ffd700;
+  --badge-ink: #05050a;
+  --foot-ink: #c9c9d2;
+}
+
+.flyer-canvas[data-template="festive"] .fc-art--a {
+  inset: 0;
+  color: #ffd700;
+}
+
+.flyer-canvas[data-template="festive"] .fc-art-star {
+  position: absolute;
+  display: block;
+  opacity: 0.55;
+}
+
+.flyer-canvas[data-template="festive"] .fc-art-star svg {
+  display: block;
+  width: 100%;
+  fill: currentColor;
+}
+
+.flyer-canvas[data-template="festive"] .fc-head {
+  padding-top: calc(20 * var(--u));
+}
+
+.flyer-canvas[data-template="festive"] .fc-headline {
+  color: #ffd700;
+}
+
+.flyer-canvas[data-template="festive"] .fc-icon {
+  width: 0.6em;
+  height: 0.6em;
+}
+
+.flyer-canvas[data-template="festive"] .fc-price {
+  border-radius: calc(999 * var(--u));
+}
+
+/* =====================================================================
+   Ramadan & Eid
+   ===================================================================== */
+
+/* Ramadan Classic Night */
+.flyer-canvas[data-template="ramadan"] .fc-inner {
+  --bg: #101b4d;
+  --frame: calc(3 * var(--u));
+  --frame-color: #e9c46a;
+  --ink: #fff;
+  --muted: #c3c9e6;
+  --name: #f4d98b;
+  --price: #fff;
+  --bar-bg: #e9c46a;
+  --bar-ink: #101b4d;
+  --badge-bg: #e9c46a;
+  --badge-ink: #101b4d;
+  --foot-ink: #e9c46a;
+}
+
+.flyer-canvas[data-template="ramadan"] .fc-art--a {
+  bottom: calc(-40 * var(--u));
+  left: calc(-50 * var(--u));
+  width: calc(200 * var(--u));
+  color: #fff;
+  opacity: 0.05;
+}
+
+.flyer-canvas[data-template="ramadan"] .fc-cur {
+  color: #e9c46a;
+}
+
+.flyer-canvas[data-template="ramadan"] .fc-foot {
+  margin-inline: var(--pad);
+  padding-inline: 0;
+  border-top: calc(1 * var(--u)) solid rgba(233, 196, 106, 0.4);
+}
+
+/* Ramadan Gold */
+.flyer-canvas[data-template="ramadan-gold"] .fc-inner {
+  --bg: #17140e;
+  --ink: #fff;
+  --name: #17140e;
+  --muted: #4d3f12;
+  --price: #17140e;
+  --badge-bg: #d9b24c;
+  --badge-ink: #17140e;
+  --foot-ink: #d9b24c;
+  --body-inset: calc(28 * var(--u));
+  background-image: radial-gradient(rgba(217, 178, 76, 0.22) calc(1 * var(--u)), transparent calc(1.2 * var(--u)));
+  background-size: calc(18 * var(--u)) calc(18 * var(--u));
+}
+
+.flyer-canvas[data-template="ramadan-gold"] .fc-head {
+  padding-top: calc(18 * var(--u));
+}
+
+.flyer-canvas[data-template="ramadan-gold"] .fc-headline {
+  align-self: stretch;
+  padding-block: calc(7 * var(--u));
+  border-block: calc(1 * var(--u)) solid #d9b24c;
+  color: #d9b24c;
+}
+
+/* The name and price sit on a gold panel */
+.flyer-canvas[data-template="ramadan-gold"] .fc-body {
+  margin: 0 var(--pad) calc(6 * var(--u));
+  padding: calc(12 * var(--u)) calc(14 * var(--u));
+  border-radius: calc(4 * var(--u)) calc(4 * var(--u)) calc(18 * var(--u)) calc(18 * var(--u));
+  background: linear-gradient(135deg, #ecd078 0%, #d9b24c 55%, #c2952f 100%);
+}
+
+/* Ramadan Night Sky */
+.flyer-canvas[data-template="ramadan-night"] .fc-inner {
+  --bg: #0b1026;
+  --ink: #f1f5f9;
+  --muted: #b6c2d9;
+  --name: #7dd3fc;
+  --price-bg: #14305a;
+  --price-ink: #fff;
+  --price-line: #38bdf8;
+  --badge-bg: #38bdf8;
+  --badge-ink: #0b1026;
+  --foot-ink: #cbd5e1;
+  background-image:
+    radial-gradient(#fff calc(0.8 * var(--u)), transparent calc(1 * var(--u))),
+    radial-gradient(rgba(255, 255, 255, 0.6) calc(0.6 * var(--u)), transparent calc(0.8 * var(--u))),
+    linear-gradient(180deg, #0b1026, #1c2a52);
+  background-size: calc(70 * var(--u)) calc(70 * var(--u)), calc(46 * var(--u)) calc(46 * var(--u)), 100% 100%;
+  background-position: calc(12 * var(--u)) calc(18 * var(--u)), calc(30 * var(--u)) calc(40 * var(--u)), 0 0;
+}
+
+/* The moon has the top corner to itself: the headline stops short of it and
+   the badge sits on the other side of the photo. */
+.flyer-canvas[data-template="ramadan-night"] .fc-art--a {
+  top: calc(14 * var(--u));
+  inset-inline-end: calc(18 * var(--u));
+  width: calc(60 * var(--u));
+  color: #fde68a;
+  transform: rotate(-18deg);
+}
+
+.flyer-canvas[data-template="ramadan-night"] .fc-head {
+  align-items: flex-start;
+  justify-content: flex-end;
+  min-height: calc(84 * var(--u));
+  padding-top: calc(20 * var(--u));
+  padding-inline-end: calc(var(--pad) + 70 * var(--u));
+  text-align: start;
+}
+
+.flyer-canvas[data-template="ramadan-night"] .fc-headline {
+  justify-content: flex-start;
+  padding-bottom: calc(6 * var(--u));
+  border-bottom: calc(2 * var(--u)) solid #38bdf8;
+}
+
+.flyer-canvas[data-template="ramadan-night"] .fc-stage .fc-badge {
+  inset-inline: var(--pad) auto;
+}
+
+.flyer-canvas[data-template="ramadan-night"] .fc-price {
+  border-radius: calc(14 * var(--u));
+}
+
+/* Ramadan Lantern */
+.flyer-canvas[data-template="ramadan-lantern"] .fc-inner {
+  --bg: #fffaf3;
+  --frame: calc(5 * var(--u));
+  --frame-color: #f97316;
+  --name: #7c2d12;
+  --muted: #8a5a3c;
+  --bar-bg: #f97316;
+  --bar-ink: #fff;
+  --price-bg: #ea580c;
+  --price-ink: #fff;
+  --badge-bg: #7c2d12;
+  --badge-ink: #fff;
+  --foot-ink: #c2410c;
+}
+
+.flyer-canvas[data-template="ramadan-lantern"] .fc-head {
+  align-items: flex-start;
+}
+
+.flyer-canvas[data-template="ramadan-lantern"] .fc-stage-art {
+  top: calc(-4 * var(--u));
+  inset-inline-end: calc(14 * var(--u));
+  width: calc(46 * var(--u));
+  color: #f97316;
+}
+
+.flyer-canvas[data-template="ramadan-lantern"] .fc-art-glow {
+  fill: #fde68a;
+}
+
+.flyer-canvas[data-template="ramadan-lantern"] .fc-stage .fc-badge {
+  inset-inline: var(--pad) auto;
+}
+
+/* Ramadan Heritage */
+.flyer-canvas[data-template="ramadan-classic"] .fc-inner {
+  --bg: #064e3b;
+  --frame: calc(7 * var(--u));
+  --frame-color: #e8c66a;
+  --ink: #fff;
+  --muted: #cfe5dc;
+  --price: #fde68a;
+  --badge-bg: #fde68a;
+  --badge-ink: #064e3b;
+  --foot-bg: #0d5c47;
+  --foot-ink: #fde68a;
+  border-style: double;
+}
+
+.flyer-canvas[data-template="ramadan-classic"] .fc-headline {
+  padding-bottom: calc(7 * var(--u));
+  border-bottom: calc(1 * var(--u)) solid #e8c66a;
+  color: #fde68a;
+}
+
+.flyer-canvas[data-template="ramadan-classic"] .fc-stage-art {
+  top: calc(8 * var(--u));
+  bottom: calc(2 * var(--u));
+  left: 50%;
+  width: 62%;
+  border: calc(1.5 * var(--u)) solid rgba(253, 230, 138, 0.65);
+  border-radius: calc(999 * var(--u)) calc(999 * var(--u)) 0 0;
+  background: #0d5c47;
+  transform: translateX(-50%);
+}
+
+/* Ramadan Oasis */
+.flyer-canvas[data-template="ramadan-oasis"] .fc-inner {
+  --bg: #f6ecd4;
+  --frame: calc(6 * var(--u));
+  --frame-color: #065f46;
+  --name: #064e3b;
+  --muted: #5f6f55;
+  --price: #065f46;
+  --bar-bg: #065f46;
+  --bar-ink: #f6ecd4;
+  --badge-bg: #d97706;
+  --badge-ink: #fff;
+  --foot-ink: #065f46;
+}
+
+/* Palms stand in the bottom corners of the photo area, clear of the text. */
+.flyer-canvas[data-template="ramadan-oasis"] .fc-stage-art {
+  bottom: 0;
+  color: #065f46;
+  opacity: 0.22;
+}
+
+.flyer-canvas[data-template="ramadan-oasis"] .fc-stage-art--a {
+  left: calc(4 * var(--u));
+  width: calc(62 * var(--u));
+}
+
+.flyer-canvas[data-template="ramadan-oasis"] .fc-stage-art--b {
+  right: calc(4 * var(--u));
+  width: calc(46 * var(--u));
+  transform: scaleX(-1);
+}
+
+.flyer-canvas[data-template="ramadan-oasis"] .fc-price {
+  padding-bottom: 0.1em;
+  border-bottom: calc(4 * var(--u)) solid #10b981;
+}
+
+/* Ramadan Skyline */
+.flyer-canvas[data-template="ramadan-mosque"] .fc-inner {
+  --bg: #1e1b4b;
+  --ink: #fff;
+  --muted: #c7d2fe;
+  --price: #c7d2fe;
+  --badge-bg: #a5b4fc;
+  --badge-ink: #1e1b4b;
+  --foot-bg: #14123a;
+  --foot-ink: #e0e7ff;
+  background-image: linear-gradient(180deg, #1e1b4b 0%, #312e81 100%);
+}
+
+.flyer-canvas[data-template="ramadan-mosque"] .fc-head {
+  padding-top: calc(18 * var(--u));
+}
+
+.flyer-canvas[data-template="ramadan-mosque"] .fc-headline {
+  padding: calc(8 * var(--u)) calc(18 * var(--u));
+  border: calc(1 * var(--u)) solid rgba(165, 180, 252, 0.6);
+  color: #e0e7ff;
+  font-size: calc(19 * var(--u) * var(--k) * var(--fit, 1));
+}
+
+/* The skyline rises from the solid footer strip; the body keeps clear of it. */
+.flyer-canvas[data-template="ramadan-mosque"] .fc-foot-art {
+  color: #14123a;
+}
+
+.flyer-canvas[data-template="ramadan-mosque"] .fc-body {
+  padding-bottom: calc(40 * var(--u));
+}
+
+@container (min-aspect-ratio: 1/1) {
+  .flyer-canvas[data-template="ramadan-mosque"] .fc-stage {
+    padding-bottom: calc(38 * var(--u));
+  }
+
+  .flyer-canvas[data-template="ramadan-mosque"] .fc-body {
+    padding-bottom: calc(38 * var(--u));
+  }
+}
+
+/* Ramadan Greeting */
+.flyer-canvas[data-template="ramadan-kareem"] .fc-inner {
+  --bg: #fdfcf7;
+  --pad: calc(28 * var(--u));
+  --name: #2b2b2b;
+  --price: #c1121f;
+  --badge-bg: #c1121f;
+  --badge-ink: #fff;
+  --foot-ink: #064e3b;
+}
+
+.flyer-canvas[data-template="ramadan-kareem"] .fc-art--a {
+  inset: calc(9 * var(--u));
+  border: calc(1 * var(--u)) solid #064e3b;
+  outline: calc(3 * var(--u)) solid #064e3b;
+  outline-offset: calc(3 * var(--u));
+}
+
+.flyer-canvas[data-template="ramadan-kareem"] .fc-head {
+  padding-top: calc(26 * var(--u));
+}
+
+.flyer-canvas[data-template="ramadan-kareem"] .fc-headline {
+  flex-direction: column;
+  gap: calc(4 * var(--u));
+  color: #064e3b;
+  font-family: 'Playfair Display', 'Cairo', 'Noto Kufi Arabic', serif;
+  font-size: calc(28 * var(--u) * var(--k) * var(--fit, 1));
+  font-weight: 700;
+  text-transform: none;
+}
+
+.flyer-canvas[data-template="ramadan-kareem"] .fc-icon {
+  width: 0.7em;
+  height: 0.7em;
+  color: #c9a03d;
+}
+
+.flyer-canvas[data-template="ramadan-kareem"] .fc-name {
+  font-weight: 700;
+}
+
+.flyer-canvas[data-template="ramadan-kareem"] .fc-stage .fc-badge {
+  inset-inline: var(--pad) auto;
+  border-radius: calc(3 * var(--u));
+  transform: rotate(-5deg);
+}
+
+.flyer-canvas[data-template="ramadan-kareem"] .fc-foot {
+  margin: 0 var(--pad) calc(18 * var(--u));
+  padding-inline: 0;
+  border-top: calc(2 * var(--u)) solid #064e3b;
+}
+
+/* Eid Mubarak */
+.flyer-canvas[data-template="ramadan-mubarak"] .fc-inner {
+  --bg: #0f766e;
+  --ink: #fff;
+  --name: #064e3b;
+  --muted: #4b5f58;
+  --price: #c2410c;
+  --badge-bg: #fbbf24;
+  --badge-ink: #064e3b;
+  --foot-ink: #fde68a;
+  --body-inset: calc(28 * var(--u));
+  background-image: linear-gradient(160deg, #0f766e 0%, #065f46 100%);
+}
+
+.flyer-canvas[data-template="ramadan-mubarak"] .fc-art--a {
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: calc(52 * var(--u));
+}
+
+.flyer-canvas[data-template="ramadan-mubarak"] .fc-head {
+  padding-top: calc(52 * var(--u));
+}
+
+.flyer-canvas[data-template="ramadan-mubarak"] .fc-headline {
+  color: #fde68a;
+  font-size: calc(26 * var(--u) * var(--k) * var(--fit, 1));
+}
+
+.flyer-canvas[data-template="ramadan-mubarak"] .fc-body {
+  margin: 0 var(--pad) calc(6 * var(--u));
+  padding: calc(12 * var(--u)) calc(14 * var(--u));
+  border-radius: calc(16 * var(--u));
+  background: #fff;
+}
+
+/* Iftar Special */
+.flyer-canvas[data-template="iftar"] .fc-inner {
+  --bg: #fff6e0;
+  --frame: calc(4 * var(--u));
+  --frame-color: #d9480f;
+  --name: #b93a08;
+  --muted: #5d4037;
+  --bar-bg: #d9480f;
+  --bar-ink: #fff;
+  --price-bg: #d9480f;
+  --price-ink: #fff;
+  --badge-bg: #5d4037;
+  --badge-ink: #fff;
+  --foot-ink: #b93a08;
+}
+
+.flyer-canvas[data-template="iftar"] .fc-head {
+  border-bottom: calc(5 * var(--u)) dotted #fff6e0;
+}
+
+.flyer-canvas[data-template="iftar"] .fc-desc {
+  font-style: italic;
+}
+
+.flyer-canvas[data-template="iftar"] .fc-pricing,
+.flyer-canvas[data-template="iftar"] .fc-price {
+  align-self: stretch;
+}
+
+/* Suhoor Deal */
+.flyer-canvas[data-template="suhoor"] .fc-inner {
+  --bg: #e6f4ff;
+  --name: #01579b;
+  --muted: #47698a;
+  --price: #0b3d91;
+  --bar-bg: #0b74c4;
+  --bar-ink: #fff;
+  --badge-bg: #fff;
+  --badge-ink: #0b74c4;
+  --foot-ink: #0b5ea0;
+  background-image: linear-gradient(180deg, #cfe9ff 0%, #f7fbff 60%, #fff3d6 100%);
+}
+
+.flyer-canvas[data-template="suhoor"] .fc-head {
+  border-radius: 0 0 calc(22 * var(--u)) calc(22 * var(--u));
+}
+
+.flyer-canvas[data-template="suhoor"] .fc-icon {
+  width: 0.7em;
+  height: 0.7em;
+  color: #ffe08a;
+}
+
+.flyer-canvas[data-template="suhoor"] .fc-badge {
+  max-width: 100%;
+  border: calc(1.5 * var(--u)) solid #0b74c4;
+  font-size: calc(12 * var(--u) * var(--k) * var(--fit, 1));
+}

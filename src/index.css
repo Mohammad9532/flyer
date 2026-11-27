@@ -1,73 +1,246 @@
+/* Design tokens, reset, accessibility helpers and print rules.
+   Component styles live in components/ui/ui.css, the app shell in App.css. */
+
 :root {
-  font-family: system-ui, Avenir, Helvetica, Arial, sans-serif;
-  line-height: 1.5;
-  font-weight: 400;
+  color-scheme: dark;
 
-  color-scheme: light dark;
-  color: rgba(255, 255, 255, 0.87);
-  background-color: #242424;
+  /* Colour */
+  --bg: #0f1115;
+  --surface: #171a21;
+  --surface-2: #1f232d;
+  --surface-3: #2a2f3b;
+  --border: #2c313d;
+  --border-strong: #596173;
+  --text: #e8eaf0;
+  --text-muted: #a3aab8;
+  --text-faint: #838a9a;
+  --accent: #34c77b;
+  --accent-hover: #4ad68e;
+  --accent-contrast: #06140c;
+  --accent-soft: rgba(52, 199, 123, 0.14);
+  --danger: #f0616d;
+  --danger-soft: rgba(240, 97, 109, 0.14);
+  --warning: #f5b34a;
+  --info: #6aa9ff;
+  --canvas-backdrop: #0b0d11;
 
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+  /* Shape and spacing */
+  --radius-sm: 6px;
+  --radius: 8px;
+  --radius-lg: 12px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+
+  /* Type */
+  --font-ui: 'Inter', 'Cairo', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-md: 0.875rem;
+  --text-lg: 1rem;
+  --text-xl: 1.25rem;
+
+  /* Elevation and focus */
+  --shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.45);
+  --shadow-canvas: 0 18px 48px rgba(0, 0, 0, 0.5);
+  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent);
+
+  /* Layout */
+  --header-height: 52px;
+  --sidebar-width: 380px;
+  --control-height: 36px;
 }
 
-a {
-  font-weight: 500;
-  color: #646cff;
-  text-decoration: inherit;
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
 }
 
-a:hover {
-  color: #535bf2;
+html,
+body,
+#root {
+  height: 100%;
 }
 
 body {
-  margin: 0;
-  padding: 0;
-  min-width: 100%;
-  min-height: 100vh;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: var(--text-md);
+  line-height: 1.45;
   overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
-h1 {
-  font-size: 3.2em;
-  line-height: 1.1;
+h1,
+h2,
+h3,
+h4 {
+  font-size: inherit;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+img,
+svg {
+  max-width: 100%;
+}
+
+svg {
+  flex-shrink: 0;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
 }
 
 button {
-  border-radius: 8px;
-  border: 1px solid transparent;
-  padding: 0.6em 1.2em;
-  font-size: 1em;
-  font-weight: 500;
-  font-family: inherit;
-  background-color: #1a1a1a;
+  background: none;
+  border: 0;
   cursor: pointer;
-  transition: border-color 0.25s;
 }
 
-button:hover {
-  border-color: #646cff;
+button:disabled {
+  cursor: not-allowed;
 }
 
-button:focus,
-button:focus-visible {
-  outline: 4px auto -webkit-focus-ring-color;
+a {
+  color: var(--accent);
+  text-underline-offset: 2px;
 }
 
-@media (prefers-color-scheme: light) {
-  :root {
-    color: #213547;
-    background-color: #ffffff;
+hr {
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+
+:focus {
+  outline: none;
+}
+
+:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+::selection {
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.spin {
+  animation: spin 0.8s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---------- Export ----------
+   lib/exportImage.js sets data-exporting on the node while it copies it, so the
+   editor chrome takes no space in the picture, the same as in print. */
+[data-exporting] [data-export-ignore] {
+  display: none !important;
+}
+
+/* ---------- Print ----------
+   lib/print.js sets html[data-printing] and tags the ancestors of every
+   .print-target with .print-ancestor just before the browser prints. Everything
+   that is not on the path to a target is removed from layout, the ancestors are
+   flattened, and the target prints at its own pixel size (96px = 1in) on a page
+   whose size is injected as an @page rule. */
+@media print {
+  html[data-printing],
+  html[data-printing] body {
+    height: auto !important;
+    overflow: visible !important;
+    background: #fff !important;
   }
 
-  a:hover {
-    color: #747bff;
+  html[data-printing] .print-ancestor > *:not(.print-ancestor):not(.print-target) {
+    display: none !important;
   }
 
-  button {
-    background-color: #f9f9f9;
+  html[data-printing] .print-ancestor {
+    display: block !important;
+    position: static !important;
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: none !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+    transform: none !important;
+  }
+
+  html[data-printing] .print-target {
+    display: block !important;
+    position: relative !important;
+    max-width: 100vw;
+    max-height: 100vh;
+    margin: 0 !important;
+    overflow: hidden !important;
+    box-shadow: none !important;
+    transform: none !important;
+    break-inside: avoid;
+    break-after: page;
+  }
+
+  html[data-printing] .print-target:last-child {
+    break-after: auto;
+  }
+
+  html[data-printing] .print-target,
+  html[data-printing] .print-target * {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  html[data-printing] [data-export-ignore] {
+    display: none !important;
   }
 }

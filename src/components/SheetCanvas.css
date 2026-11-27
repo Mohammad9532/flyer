@@ -1,0 +1,46 @@
+/* Shelf-talker sheet canvas (A4, 3 or 4 talkers). Root .sheet-canvas, children .sc-*.
+   The margin (0.2in: inside the unprintable edge of most printers), the gutter
+   and the grid tracks are set inline from the layout in templates/model.js.
+   Each cell hosts an embedded FlyerCanvas that fills it. */
+
+.sheet-canvas {
+  position: relative;
+  display: grid;
+  box-sizing: border-box;
+  overflow: hidden;
+  background: #fff;
+}
+
+.sheet-canvas .sc-cell {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.sheet-canvas .sc-selection {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  border: 3px solid #2f7df6;
+  box-shadow: inset 0 0 0 1px #fff;
+  pointer-events: none;
+}
+
+/* Cut guides run through the middle of the gutters, edge to edge, and are part of the sheet. */
+.sheet-canvas .sc-guide {
+  position: absolute;
+  pointer-events: none;
+}
+
+.sheet-canvas .sc-guide--vertical {
+  top: 0;
+  bottom: 0;
+  border-left: 1px dashed #8d949e;
+}
+
+.sheet-canvas .sc-guide--horizontal {
+  right: 0;
+  left: 0;
+  border-top: 1px dashed #8d949e;
+}

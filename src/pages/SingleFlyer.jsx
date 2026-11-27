@@ -1,607 +1,414 @@
-import React, { useState, useRef, useLayoutEffect } from 'react';
-import { Printer, Upload, Layout, Type, DollarSign, Tag, Image as ImageIcon, Package, Search, Sparkles, X, Move } from 'lucide-react';
-import FlyerCanvas from '../components/FlyerCanvas';
-import BulkManager from '../components/BulkManager';
-import ImageAdjuster from '../components/ImageAdjuster';
+import { useCallback, useRef, useState } from 'react';
+import { ImagePlus } from 'lucide-react';
+import BulkManager from '../components/BulkManager.jsx';
+import FlyerCanvas from '../components/FlyerCanvas.jsx';
+import ImageAdjuster from '../components/ImageAdjuster.jsx';
+import { BrandPanel, EditorActionBar, EditorToolbar, MorePanel, SkipToSettings, ValidityPanel, focusField } from '../components/editor/index.js';
+import { CanvasStage, TemplatePicker, ZoomControls } from '../components/ui/index.js';
+import { useBrand } from '../hooks/useBrand.js';
+import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts.js';
+import { useProjectState } from '../hooks/useProjectState.js';
+import { useRemoveBackground } from '../hooks/useRemoveBackground.js';
+import { useTemplateParam } from '../hooks/useTemplateParam.js';
+import { useToast } from '../hooks/useToast.js';
+import { hasBrandMark, previewBrand } from '../lib/brand.js';
+import { DEFAULT_EXPORT, buildFilename, exportNode } from '../lib/exportImage.js';
+import { IMAGE_ACCEPT, clampImage, createImage, measureSlotAspect, normalizeImages, readImageFiles } from '../lib/image.js';
+import { getPaperSize } from '../lib/paper.js';
+import { printFlyer } from '../lib/print.js';
+import { exportProjectJson, importProjectJson } from '../lib/project.js';
+import { STORAGE_KEYS } from '../lib/storage.js';
+import {
+  DEFAULT_FLYER,
+  PRODUCT_FIELDS,
+  SINGLE_TEMPLATES,
+  STARTER_FLYER,
+  applyTemplate,
+  getSingleTemplate,
+  isSingleTemplate,
+  loadLegacyFlyer,
+  normalizeFlyer,
+  sampleFlyer,
+} from '../templates/index.js';
+import ContentPanel from './single/ContentPanel.jsx';
+import ImagesPanel from './single/ImagesPanel.jsx';
+import LayoutPanel from './single/LayoutPanel.jsx';
+import { useSheetHandoff } from './single/useSheetHandoff.jsx';
+import './SingleFlyer.css';
 
-function SingleFlyer() {
-    const viewportRef = useRef(null);
-    const [viewScale, setViewScale] = useState(1);
-    const [data, setData] = useState(() => {
-        const saved = localStorage.getItem('flyer-studio-data');
-        if (saved) {
-            try {
-                return JSON.parse(saved);
-            } catch (e) {
-                console.error("Parse error", e);
-            }
-        }
-        return {
-            productName: 'Organic Fresh Avocados',
-            price: '2.99',
-            originalPrice: '4.50',
-            currency: 'AED',
-            discount: 'SAVE 30%',
-            description: 'Perfectly ripe, creamy texture.',
-            branding: 'NATURAL FRESH EXPRESS',
-            orientation: 'portrait',
-            images: [], // Multiple images support
-            logo: null,
-            paperSize: 'shelf'
-        };
+const PROJECT_OPTIONS = { initial: STARTER_FLYER, normalize: normalizeFlyer, legacy: loadLegacyFlyer };
+const THUMBNAIL_SIZE = getPaperSize(DEFAULT_FLYER.paperSize, 'portrait');
+const NUDGE = 1;
+const NUDGE_LARGE = 5;
+
+const hasFiles = (event) => Array.from(event.dataTransfer?.types || []).includes('Files');
+
+export default function SingleFlyer() {
+  const { brand, setBrand, openSettings } = useBrand();
+  const toast = useToast();
+  const { state: flyer, set, undo, redo, canUndo, canRedo, reset, ready } = useProjectState(STORAGE_KEYS.single, DEFAULT_FLYER, PROJECT_OPTIONS);
+  const { removeBg, removingId } = useRemoveBackground();
+
+  const targetRef = useRef(null);
+  const sidebarRef = useRef(null);
+  const filePickerRef = useRef(null);
+  const [zoom, setZoom] = useState('fit');
+  const [scale, setScale] = useState(1);
+  const [exporting, setExporting] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [dropping, setDropping] = useState(false);
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [activeImageId, setActiveImageId] = useState(null);
+  const [adjuster, setAdjuster] = useState(null);
+
+  const paper = getPaperSize(flyer.paperSize, flyer.orientation);
+  const template = getSingleTemplate(flyer.template);
+  const thumbnailBrand = previewBrand(brand);
+  const activeImageIndex = flyer.images.findIndex((image) => image.id === activeImageId);
+  const adjusting = adjuster ? flyer.images.find((image) => image.id === adjuster.id) || null : null;
+  const sheetHandoff = useSheetHandoff(flyer);
+
+  useTemplateParam(ready, isSingleTemplate, (id) => set((d) => applyTemplate(d, id)));
+
+  /* ---------- document edits ---------- */
+
+  const updateField = (field, value) => set((d) => ({ ...d, [field]: value }), { coalesce: field });
+  const updateValidity = (key, value) => set((d) => ({ ...d, validity: { ...d.validity, [key]: value } }), { coalesce: `validity-${key}` });
+  const chooseOption = (field, value) => set((d) => (d[field] === value ? d : { ...d, [field]: value }));
+
+  const patchImage = useCallback((id, patch, historyOptions) => {
+    set((d) => ({ ...d, images: d.images.map((image) => (image.id === id ? clampImage({ ...image, ...patch }) : image)) }), historyOptions);
+  }, [set]);
+
+  const addFiles = async (files) => {
+    if (!ready || uploading) return;
+    setUploading(true);
+    try {
+      const { images, errors } = await readImageFiles(files);
+      errors.forEach((error) => toast.error(error.message));
+      if (!images.length) return;
+      const placed = images.map((image) => createImage(image.src));
+      set((d) => ({ ...d, images: [...d.images, ...placed] }));
+      setActiveImageId(placed[placed.length - 1].id);
+      if (images.length > 1) toast.success(`${images.length} photos added`);
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const removeImage = (id) => {
+    set((d) => ({ ...d, images: d.images.filter((image) => image.id !== id) }));
+    if (id === activeImageId) setActiveImageId(null);
+  };
+
+  const moveImage = (id, delta) => {
+    set((d) => {
+      const from = d.images.findIndex((image) => image.id === id);
+      const to = from + delta;
+      if (from < 0 || to < 0 || to >= d.images.length) return d;
+      const images = [...d.images];
+      images.splice(to, 0, images.splice(from, 1)[0]);
+      return { ...d, images };
     });
+  };
 
-    const [template, setTemplate] = useState(() => {
-        return localStorage.getItem('flyer-studio-template') || 'discount';
-    });
+  const removeImageBackground = async (image) => {
+    const cleaned = await removeBg(image.src, image.id);
+    if (!cleaned) return;
+    set((d) => ({ ...d, images: d.images.map((item) => (item.id === image.id ? { ...item, src: cleaned } : item)) }));
+    toast.success('Background removed');
+  };
 
-    // Auto-Save Effect
-    React.useEffect(() => {
-        localStorage.setItem('flyer-studio-data', JSON.stringify(data));
-        localStorage.setItem('flyer-studio-template', template);
-    }, [data, template]);
+  const openAdjuster = (id) => {
+    setActiveImageId(id);
+    setAdjuster({ id, aspect: measureSlotAspect(targetRef.current, 0) });
+  };
 
-    // API Key for remove.bg (from .env)
-    const apiKey = import.meta.env.VITE_REMOVE_BG_API_KEY;
-    const [isRemoving, setIsRemoving] = useState(false);
-    const [isBulkOpen, setIsBulkOpen] = useState(false);
-    const [isBatchExporting, setIsBatchExporting] = useState(false);
-    const [isAdjusterOpen, setIsAdjusterOpen] = useState(false);
-    const [activeImageIndex, setActiveImageIndex] = useState(0);
+  const nudgeActiveImage = (dx, dy) => {
+    const image = flyer.images[activeImageIndex];
+    if (!image) return false;
+    patchImage(image.id, { x: image.x + dx, y: image.y + dy }, { coalesce: `image-${image.id}-move` });
+    return true;
+  };
 
-    // Refs for focusing
-    const inputRefs = {
-        productName: useRef(null),
-        price: useRef(null),
-        originalPrice: useRef(null),
-        currency: useRef(null),
-        discount: useRef(null),
-        description: useRef(null),
-        branding: useRef(null)
-    };
+  const removeActiveImage = () => {
+    if (activeImageIndex < 0) return false;
+    removeImage(activeImageId);
+    return true;
+  };
 
-    const focusField = (field) => {
-        if (inputRefs[field]?.current) {
-            inputRefs[field].current.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            inputRefs[field].current.focus();
-            // Add a brief highlight flash
-            const el = inputRefs[field].current;
-            el.style.boxShadow = '0 0 0 4px rgba(45, 90, 39, 0.4)';
-            el.style.borderColor = 'var(--primary)';
-            setTimeout(() => {
-                if (el) {
-                    el.style.boxShadow = '';
-                    el.style.borderColor = '';
-                }
-            }, 1000);
+  /* ---------- canvas callbacks ---------- */
+
+  // Frames of a drag in progress are not recorded; the final position is one undo step.
+  const handleCanvasImageChange = (index, patch, meta) => {
+    const image = flyer.images[index];
+    if (image) patchImage(image.id, patch, meta?.live ? { history: false } : undefined);
+  };
+
+  const handleFieldClick = (field) => {
+    if (field === 'brand') {
+      openSettings();
+      return;
+    }
+    focusField(sidebarRef.current, field);
+  };
+
+  /* ---------- export, print, project files ---------- */
+
+  const exportImage = async ({ format, scale: pixelRatio } = DEFAULT_EXPORT) => {
+    if (exporting || !ready || !targetRef.current) return;
+    setExporting(true);
+    try {
+      const { filename } = await exportNode(targetRef.current, {
+        format,
+        scale: pixelRatio,
+        filename: buildFilename([brand.storeName, flyer.productName], format === 'jpeg' ? 'jpg' : 'png'),
+      });
+      toast.success(`Saved ${filename}`);
+    } catch (error) {
+      toast.error(error.message || 'The image could not be created.');
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const print = async () => {
+    if (!ready) return;
+    const started = await printFlyer();
+    if (!started) toast.error('There is nothing to print yet.');
+  };
+
+  const saveProject = () => {
+    try {
+      const filename = exportProjectJson({ mode: 'single', data: flyer, brand, name: flyer.productName.trim() || undefined });
+      toast.success(`Saved ${filename}`);
+    } catch (error) {
+      toast.error(error.message || 'The project file could not be saved.');
+    }
+  };
+
+  const openProject = async (file) => {
+    try {
+      const project = await importProjectJson(file, { mode: 'single' });
+      set(project.data);
+      setActiveImageId(null);
+      toast.success('Project opened');
+      if (project.brand) {
+        const applyBrand = () => setBrand((current) => ({ ...project.brand, removeBgKey: current.removeBgKey }));
+        if (hasBrandMark(brand)) {
+          // Stays until answered: once it is gone the project's brand cannot be applied any more.
+          toast.info('This project has its own brand settings (store, logo, currency).', {
+            duration: 0,
+            action: { label: 'Use them', onClick: applyBrand },
+          });
+        } else {
+          applyBrand();
+          toast.info('Brand settings from the project were applied.');
         }
-    };
+      }
+    } catch (error) {
+      toast.error(error.message || 'The project file could not be opened.');
+    }
+  };
 
-    const handleChange = (e) => {
-        const { name, value } = e.target;
-        setData(prev => ({ ...prev, [name]: value }));
-    };
+  const startNewFlyer = () => {
+    const blank = { ...DEFAULT_FLYER, paperSize: flyer.paperSize, orientation: flyer.orientation, font: flyer.font };
+    reset(applyTemplate(blank, flyer.template));
+    setActiveImageId(null);
+    toast.info('Started a new flyer');
+  };
 
-    const handleImageUpload = (e) => {
-        const file = e.target.files[0];
-        if (file) {
-            const reader = new FileReader();
-            reader.onload = (readerEvent) => {
-                const newImage = {
-                    url: readerEvent.target.result,
-                    scale: 1,
-                    x: 0,
-                    y: 0,
-                    id: Date.now()
-                };
-                setData(prev => {
-                    const nextImages = [...(prev.images || []), newImage];
-                    setActiveImageIndex(nextImages.length - 1);
-                    return { ...prev, images: nextImages };
-                });
-                setIsAdjusterOpen(true);
-            };
-            reader.readAsDataURL(file);
-        }
-    };
+  const loadBulkProduct = (product) => {
+    const fields = Object.fromEntries(PRODUCT_FIELDS.map((field) => [field, typeof product[field] === 'string' ? product[field] : '']));
+    const images = normalizeImages(product.images);
+    set((d) => ({ ...d, ...fields, images }));
+    setActiveImageId(null);
+    setBulkOpen(false);
+    toast.success(fields.productName ? `“${fields.productName}” is now in the editor` : 'Product loaded into the editor');
+  };
 
-    const handleUpdateImage = (index, updates) => {
-        setData(prev => {
-            const newImages = [...prev.images];
-            if (newImages[index]) {
-                newImages[index] = { ...newImages[index], ...updates };
-            }
-            return { ...prev, images: newImages };
-        });
-    };
+  const actions = {
+    undo, redo, canUndo, canRedo,
+    startNew: startNewFlyer,
+    openBulk: () => setBulkOpen(true),
+    exportImage, print, saveProject, openProject,
+  };
 
-    const handleLogoUpload = (e) => {
-        const file = e.target.files[0];
-        if (file) {
-            const reader = new FileReader();
-            reader.onload = (readerEvent) => {
-                setData(prev => ({ ...prev, logo: readerEvent.target.result }));
-            };
-            reader.readAsDataURL(file);
-        }
-    };
+  /* ---------- shortcuts ---------- */
 
-    const handleRemoveBackground = async (index) => {
-        const targetImage = data.images?.[index];
-        if (!targetImage) return;
-        setIsRemoving(true);
-        setActiveImageIndex(index);
+  useKeyboardShortcuts({
+    'mod+z': undo,
+    'mod+shift+z': redo,
+    'mod+y': redo,
+    'mod+s': saveProject,
+    'mod+e': () => { exportImage(); },
+    'mod+p': () => { print(); },
+    delete: removeActiveImage,
+    backspace: removeActiveImage,
+    escape: () => {
+      if (activeImageIndex < 0) return false;
+      setActiveImageId(null);
+      return true;
+    },
+    arrowleft: () => nudgeActiveImage(-NUDGE, 0),
+    arrowright: () => nudgeActiveImage(NUDGE, 0),
+    arrowup: () => nudgeActiveImage(0, -NUDGE),
+    arrowdown: () => nudgeActiveImage(0, NUDGE),
+    'shift+arrowleft': () => nudgeActiveImage(-NUDGE_LARGE, 0),
+    'shift+arrowright': () => nudgeActiveImage(NUDGE_LARGE, 0),
+    'shift+arrowup': () => nudgeActiveImage(0, -NUDGE_LARGE),
+    'shift+arrowdown': () => nudgeActiveImage(0, NUDGE_LARGE),
+  });
 
-        try {
-            const base64Content = targetImage.url.split(',')[1];
-            const byteCharacters = atob(base64Content);
-            const byteNumbers = new Array(byteCharacters.length);
-            for (let i = 0; i < byteCharacters.length; i++) {
-                byteNumbers[i] = byteCharacters.charCodeAt(i);
-            }
-            const byteArray = new Uint8Array(byteNumbers);
-            const blob = new Blob([byteArray], { type: 'image/png' });
+  /* ---------- drag and drop onto the preview ---------- */
 
-            const formData = new FormData();
-            formData.append('size', 'auto');
-            formData.append('image_file', blob);
+  const dropHandlers = {
+    onDragEnter: (event) => {
+      if (hasFiles(event)) setDropping(true);
+    },
+    onDragOver: (event) => {
+      if (!hasFiles(event)) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'copy';
+    },
+    onDragLeave: (event) => {
+      if (!event.currentTarget.contains(event.relatedTarget)) setDropping(false);
+    },
+    onDrop: (event) => {
+      if (!hasFiles(event)) return;
+      event.preventDefault();
+      setDropping(false);
+      addFiles(Array.from(event.dataTransfer.files));
+    },
+  };
 
-            const response = await fetch('https://api.remove.bg/v1.0/removebg', {
-                method: 'POST',
-                headers: { 'X-Api-Key': apiKey },
-                body: formData
-            });
+  return (
+    <div className="editor">
+      <SkipToSettings sidebarRef={sidebarRef} />
+      <EditorToolbar
+        title="Single flyer"
+        subtitle={`${template?.name || 'Template'} · ${paper.label}`}
+        ready={ready}
+        exporting={exporting}
+        exportSize={{ width: paper.width, height: paper.height }}
+        actions={actions}
+      />
 
-            if (!response.ok) {
-                const errorText = await response.text();
-                let errorMessage = 'Remove.bg API Error';
-                try {
-                    const errorJson = JSON.parse(errorText);
-                    errorMessage = errorJson.errors?.[0]?.title || errorMessage;
-                } catch (e) {
-                    errorMessage = errorText || errorMessage;
-                }
-                throw new Error(errorMessage);
-            }
+      <div className="editor-body">
+        <section className="editor-preview" aria-label="Preview" {...dropHandlers}>
+          <CanvasStage
+            width={paper.width}
+            height={paper.height}
+            page={paper.page}
+            zoom={zoom}
+            onZoomChange={setZoom}
+            onScaleChange={setScale}
+            targetRef={targetRef}
+            busy={!ready || exporting}
+          >
+            {ready ? (
+              <FlyerCanvas
+                data={flyer}
+                brand={brand}
+                interactive
+                activeImageIndex={activeImageIndex}
+                onSelectImage={(index) => setActiveImageId(flyer.images[index]?.id ?? null)}
+                onImageChange={handleCanvasImageChange}
+                onRequestImage={() => filePickerRef.current?.click()}
+                onFieldClick={handleFieldClick}
+              />
+            ) : null}
+          </CanvasStage>
+          <div className="editor-preview__zoom">
+            <ZoomControls zoom={zoom} scale={scale} onChange={setZoom} />
+          </div>
+          {dropping ? (
+            <div className="sf-drop" aria-hidden="true">
+              <ImagePlus size={28} />
+              <span>Drop photos to add them to the flyer</span>
+            </div>
+          ) : null}
+          <TemplatePicker
+            templates={SINGLE_TEMPLATES}
+            value={flyer.template}
+            onChange={(id) => set((d) => applyTemplate(d, id))}
+            previewSize={{ width: THUMBNAIL_SIZE.width, height: THUMBNAIL_SIZE.height }}
+            renderPreview={(item) => <FlyerCanvas data={sampleFlyer(item.id)} brand={thumbnailBrand} />}
+          />
+        </section>
 
-            const resultBlob = await response.blob();
-            const reader = new FileReader();
-            reader.onload = () => {
-                setData(prev => {
-                    const newImages = [...prev.images];
-                    newImages[index] = { ...newImages[index], url: reader.result };
-                    return { ...prev, images: newImages };
-                });
-                setIsRemoving(false);
-            };
-            reader.readAsDataURL(resultBlob);
+        <aside className="editor-sidebar" aria-label="Flyer settings" ref={sidebarRef}>
+          {ready ? (
+            <>
+              <ContentPanel flyer={flyer} brand={brand} onField={updateField} />
+              <ValidityPanel validity={flyer.validity} brand={brand} onChange={updateValidity} />
+              <ImagesPanel
+                images={flyer.images}
+                activeId={activeImageIndex < 0 ? null : activeImageId}
+                uploading={uploading}
+                removingId={removingId}
+                onAddFiles={addFiles}
+                onSelect={setActiveImageId}
+                onAdjust={openAdjuster}
+                onRemoveBg={removeImageBackground}
+                onMove={moveImage}
+                onRemove={removeImage}
+                onScale={(id, value) => patchImage(id, { scale: value }, { coalesce: `image-${id}-scale` })}
+              />
+              <LayoutPanel flyer={flyer} paper={paper} onChoose={chooseOption} onPerPage={sheetHandoff.open} />
+              <BrandPanel brand={brand} onEdit={openSettings} />
+              <MorePanel actions={actions} />
+            </>
+          ) : (
+            <div className="loading-state" role="status">
+              <span className="spinner" aria-hidden="true" />
+              <span>Loading your flyer…</span>
+            </div>
+          )}
+        </aside>
+      </div>
 
-        } catch (error) {
-            console.error('Background Removal Failed:', error);
-            alert(`Failed to remove background: ${error.message}. Please check your API key credits.`);
-            setIsRemoving(false);
-        }
-    };
+      <EditorActionBar ready={ready} exporting={exporting} actions={actions} />
 
+      <input
+        ref={filePickerRef}
+        type="file"
+        className="sr-only"
+        tabIndex={-1}
+        aria-hidden="true"
+        accept={IMAGE_ACCEPT}
+        multiple
+        onChange={(event) => {
+          const files = Array.from(event.target.files || []);
+          event.target.value = '';
+          if (files.length) addFiles(files);
+        }}
+      />
 
-    // Auto-scale preview to fit screen
-    useLayoutEffect(() => {
-        const updateScale = () => {
-            if (!viewportRef.current) return;
-            const v = viewportRef.current;
-            const padding = 80;
-            const vW = v.clientWidth - padding;
-            const vH = v.clientHeight - padding;
+      <BulkManager
+        open={bulkOpen}
+        onClose={() => setBulkOpen(false)}
+        mode="single"
+        flyer={flyer}
+        brand={brand}
+        onUseProduct={loadBulkProduct}
+      />
 
-            let targetW = data.paperSize === 'a4' ? 8.27 : 4;
-            let targetH = data.paperSize === 'a4' ? 11.69 : 6;
+      {sheetHandoff.dialog}
 
-            if (data.orientation === 'landscape') {
-                [targetW, targetH] = [targetH, targetW];
-            }
-
-            const pixelW = targetW * 96;
-            const pixelH = targetH * 96;
-
-            const scale = Math.min(vW / pixelW, vH / pixelH);
-            setViewScale(scale);
-        };
-
-        updateScale();
-        window.addEventListener('resize', updateScale);
-        return () => window.removeEventListener('resize', updateScale);
-    }, [data.paperSize, data.orientation]);
-
-    const handlePrint = () => {
-        window.print();
-    };
-
-    const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
-
-    const handleDownloadAll = async (queue) => {
-        if (isBatchExporting) return;
-        setIsBatchExporting(true);
-        setIsBulkOpen(false); // Close modal during processing
-
-        const originalActiveIndex = activeImageIndex;
-        setActiveImageIndex(-1);
-
-        try {
-            for (let i = 0; i < queue.length; i++) {
-                const item = queue[i];
-                if (!item.img) continue;
-
-                // 1. Apply the data
-                setData(prev => ({
-                    ...prev,
-                    productName: item.displayName,
-                    price: item.price,
-                    discount: item.discount,
-                    description: item.description,
-                    images: [{ url: item.img, scale: 1, x: 0, y: 0, id: Date.now() }]
-                }));
-
-                // 2. Wait for React to render and fonts to settle
-                await sleep(800);
-
-                // 3. Capture image
-                const canvas = document.querySelector('.flyer-canvas');
-                if (canvas) {
-                    const dataUrl = await window.htmlToImage.toPng(canvas, {
-                        quality: 1,
-                        pixelRatio: 2
-                    });
-                    const link = document.createElement('a');
-                    link.download = `Batch_${i + 1}_${item.displayName.replace(/\s+/g, '_')}.png`;
-                    link.href = dataUrl;
-                    link.click();
-                }
-
-                await sleep(200); // Small breeze between downloads
-            }
-        } catch (error) {
-            console.error('Batch Export Error', error);
-            alert('Batch export failed. Some images might not have downloaded.');
-        } finally {
-            setIsBatchExporting(false);
-            setActiveImageIndex(originalActiveIndex);
-        }
-    };
-
-    const handleApplyBulkItem = (bulkItem) => {
-        setData(prev => ({
-            ...prev,
-            productName: bulkItem.productName,
-            price: bulkItem.price,
-            discount: bulkItem.discount,
-            description: bulkItem.description,
-            images: [{ url: bulkItem.image, scale: 1, x: 0, y: 0, id: Date.now() }]
-        }));
-    };
-
-    const handleDownloadImage = async () => {
-        const canvas = document.querySelector('.flyer-canvas');
-        if (!canvas) return;
-
-        // Temporarily hide selection highlight
-        const prevActive = activeImageIndex;
-        setActiveImageIndex(-1);
-
-        try {
-            // Wait for React to re-render without the highlight
-            await sleep(50);
-
-            const dataUrl = await window.htmlToImage.toPng(canvas, {
-                quality: 1,
-                pixelRatio: 2
-            });
-
-            const link = document.createElement('a');
-            link.download = `Flyer_${data.productName.replace(/\s+/g, '_')}.png`;
-            link.href = dataUrl;
-            link.click();
-        } catch (error) {
-            console.error('Download failed', error);
-            alert('Failed to save image. Try printing to PDF instead.');
-        } finally {
-            setActiveImageIndex(prevActive);
-        }
-    };
-
-    return (
-        <div className="studio-container">
-            {/* 1. TOP HEADER */}
-            <header className="studio-header">
-                <div className="header-left">
-                    <div className="studio-logo">
-                        <Tag size={20} className="text-secondary" />
-                        <span>FLYER<span className="text-secondary">STUDIO</span></span>
-                    </div>
-                    <div className="header-divider" />
-                    <div className="template-indicator">
-                        {template.toUpperCase()} MODE
-                    </div>
-                    <button onClick={() => setIsBulkOpen(true)} className="studio-btn-bulk-toggle">
-                        <Package size={14} />
-                        BULK STUDIO
-                    </button>
-                </div>
-
-                <div className="header-right" style={{ display: 'flex', gap: '0.8rem' }}>
-                    <button onClick={handleDownloadImage} className="studio-btn-primary" style={{ background: '#3b82f6' }}>
-                        <ImageIcon size={18} />
-                        SAVE AS IMAGE
-                    </button>
-                    <button onClick={handlePrint} className="studio-btn-primary">
-                        <Printer size={18} />
-                        PRINT FLYER
-                    </button>
-                </div>
-            </header>
-
-            <main className="studio-main">
-                {/* 2. CENTRAL WORKSPACE */}
-                <section className="studio-workspace">
-                    <div className="canvas-viewport" ref={viewportRef}>
-                        <div className="canvas-preview-wrapper" style={{
-                            transform: `scale(${viewScale})`,
-                            transformOrigin: 'center center',
-                            transition: 'transform 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            alignItems: 'center',
-                            justifyContent: 'center'
-                        }}>
-                            <FlyerCanvas
-                                data={data}
-                                template={template}
-                                onFocusField={focusField}
-                                activeImageIndex={activeImageIndex}
-                                onSelectImage={setActiveImageIndex}
-                                onUpdateImage={handleUpdateImage}
-                            />
-                        </div>
-                    </div>
-
-                    {/* BOTTOM TEMPLATE DOCK */}
-                    <div className="template-dock">
-                        <div className="dock-header">Templates</div>
-                        <div className="dock-scroll">
-                            {[
-                                { id: 'ramadan-gold', label: 'R-Gold', icon: '✨' },
-                                { id: 'ramadan-night', label: 'R-Night', icon: '🌃' },
-                                { id: 'ramadan-lantern', label: 'R-Lantern', icon: '🪔' },
-                                { id: 'ramadan-pattern', label: 'R-Pattern', icon: '💠' },
-                                { id: 'ramadan-classic', label: 'R-Classic', icon: '🕋' },
-                                { id: 'ramadan-modern', label: 'R-Modern', icon: '☪️' },
-                                { id: 'ramadan-royal', label: 'R-Royal', icon: '💎' },
-                                { id: 'ramadan-floral', label: 'R-Floral', icon: '🌸' },
-                                { id: 'ramadan-moonlight', label: 'R-Moon', icon: '🌜' },
-                                { id: 'ramadan-sunset', label: 'R-Sunset', icon: '🌇' },
-                                { id: 'ramadan-oasis', label: 'R-Oasis', icon: '🌴' },
-                                { id: 'ramadan-mosque', label: 'R-Mosque', icon: '🕌' },
-                                { id: 'ramadan-stars', label: 'R-Stars', icon: '⭐' },
-                                { id: 'ramadan-kareem', label: 'R-Kareem', icon: '✉️' },
-                                { id: 'ramadan-mubarak', label: 'R-Mubarak', icon: '🏮' },
-                                { id: 'discount', label: 'Discount', icon: '🏷️' },
-                                { id: 'bold', label: 'Bold', icon: '🔥' },
-                                { id: 'ramadan', label: 'Ramadan', icon: '🌙' },
-                                { id: 'iftar', label: 'Iftar', icon: '✨' },
-                                { id: 'suhoor', label: 'Suhoor', icon: '🕌' },
-                                { id: 'bogo', label: 'BOGO', icon: '🎁' },
-                                { id: 'organic', label: 'Organic', icon: '🍃' },
-                                { id: 'clearance', label: 'Clearance', icon: '⚠️' },
-                                { id: 'new', label: 'New', icon: '🆕' },
-                                { id: 'manager', label: 'Choice', icon: '⭐' },
-                                { id: 'flash', label: 'Flash', icon: '⚡' },
-                                { id: 'healthy', label: 'Healthy', icon: '❤️' },
-                                { id: 'member', label: 'VIP', icon: '👑' },
-                                { id: 'minimal', label: 'Basic', icon: '📄' },
-                            ].map(item => (
-                                <div
-                                    key={item.id}
-                                    className={`dock-item ${template === item.id ? 'active' : ''}`}
-                                    onClick={() => setTemplate(item.id)}
-                                >
-                                    <div className="item-icon">{item.icon}</div>
-                                    <span className="item-label">{item.label}</span>
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-                </section>
-
-                {/* 3. RIGHT SETTINGS PANEL */}
-                <aside className="settings-panel">
-                    <div className="panel-title">
-                        <Layout size={16} />
-                        <span>PROPERTIES</span>
-                    </div>
-
-                    <div className="panel-content">
-                        {/* PAPER SIZE */}
-                        <div className="control-group">
-                            <label>Paper Style</label>
-                            <div className="toggle-group">
-                                <button
-                                    className={`toggle-item ${data.paperSize === 'shelf' ? 'active' : ''}`}
-                                    onClick={() => setData(prev => ({ ...prev, paperSize: 'shelf' }))}
-                                >
-                                    SHELF TALKER
-                                </button>
-                                <button
-                                    className={`toggle-item ${data.paperSize === 'a4' ? 'active' : ''}`}
-                                    onClick={() => setData(prev => ({ ...prev, paperSize: 'a4' }))}
-                                >
-                                    FULL A4
-                                </button>
-                            </div>
-                        </div>
-
-                        {/* TYPOGRAPHY */}
-                        <div className="control-group">
-                            <label>Typography</label>
-                            <select name="fontFamily" value={data.fontFamily} onChange={handleChange} className="control-select">
-                                <option value="Inter, sans-serif">Modern (Inter)</option>
-                                <option value="'Playfair Display', serif">Elegant (Playfair)</option>
-                                <option value="'Oswald', sans-serif">Bold (Oswald)</option>
-                                <option value="'Lobster', cursive">Fun (Lobster)</option>
-                                <option value="'Montserrat', sans-serif">Clean (Montserrat)</option>
-                                <option value="'Roboto Condensed', sans-serif">Condensed (Roboto)</option>
-                                <option value="'Bevan', serif">Retro (Bevan)</option>
-                                <option value="'Pacifico', cursive">Script (Pacifico)</option>
-                                <option value="'Anton', sans-serif">Impact (Anton)</option>
-                                <option value="'Lora', serif">Classic (Lora)</option>
-                                <option value="'Caveat', cursive">Handwritten (Caveat)</option>
-                                <option value="'Archivo Black', sans-serif">Heavy (Archivo)</option>
-                                <option value="'Prompt', sans-serif">Tech (Prompt)</option>
-                                <option value="'Righteous', cursive">Display (Righteous)</option>
-                                <option value="'Libre Baskerville', serif">Newspaper (Baskerville)</option>
-                            </select>
-                        </div>
-
-                        {/* PRODUCT DETAILS */}
-                        <div className="control-group">
-                            <label>Product Details</label>
-                            <div className="field-group">
-                                <div className="field-label">Product Name</div>
-                                <input name="productName" ref={inputRefs.productName} value={data.productName} onChange={handleChange} className="control-input" />
-                            </div>
-                            <div className="field-row">
-                                <div className="field-group flex-1">
-                                    <div className="field-label">Price</div>
-                                    <input name="price" ref={inputRefs.price} value={data.price} onChange={handleChange} className="control-input w-70" />
-                                </div>
-                                <div className="field-group w-70">
-                                    <div className="field-label">Curr</div>
-                                    <input name="currency" ref={inputRefs.currency} value={data.currency} onChange={handleChange} maxLength={4} className="control-input" />
-                                </div>
-                            </div>
-                            <div className="field-group">
-                                <div className="field-label">Discount Text</div>
-                                <input name="discount" ref={inputRefs.discount} value={data.discount} onChange={handleChange} className="control-input" />
-                            </div>
-                        </div>
-
-                        {/* IMAGE CONTROLS */}
-                        <div className="control-group">
-                            <label>Visuals (Multiple Support)</label>
-                            <div className="field-row mb-3">
-                                <label className="upload-trigger flex-1" htmlFor="file-upload" style={{ margin: 0 }}>
-                                    <Upload size={14} />
-                                    <span>ADD PHOTO</span>
-                                </label>
-                                <input id="file-upload" type="file" accept="image/*" onChange={handleImageUpload} className="hidden" />
-                            </div>
-
-                            <div className="images-list-mini">
-                                {(data.images || []).map((img, idx) => (
-                                    <div key={img.id} className={`image-item-row ${activeImageIndex === idx ? 'active' : ''}`} onClick={() => setActiveImageIndex(idx)}>
-                                        <div className="img-preview-small">
-                                            <img src={img.url} alt="" />
-                                        </div>
-                                        <div className="img-actions">
-                                            <button className="img-action-btn" onClick={(e) => { e.stopPropagation(); setIsAdjusterOpen(true); setActiveImageIndex(idx); }} title="Adjust"><Move size={12} /></button>
-                                            <button className={`img-action-btn magic ${isRemoving && activeImageIndex === idx ? 'loading' : ''}`} onClick={(e) => { e.stopPropagation(); handleRemoveBackground(idx); }} title="Remove Background"><Sparkles size={12} /></button>
-                                            <button className="img-action-btn delete" onClick={(e) => { e.stopPropagation(); setData(prev => ({ ...prev, images: prev.images.filter((_, i) => i !== idx) })); if (activeImageIndex >= idx) setActiveImageIndex(Math.max(0, activeImageIndex - 1)); }} title="Delete">✕</button>
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
-
-                            {data.images?.[activeImageIndex] && (
-                                <div className="active-img-zoom mt-3">
-                                    <div className="field-label flex justify-between">
-                                        <span>Scale: {Math.round(data.images[activeImageIndex].scale * 100)}%</span>
-                                        <button onClick={() => setIsAdjusterOpen(true)} className="text-secondary text-xs font-bold">DEEP ADJUST</button>
-                                    </div>
-                                    <input
-                                        type="range"
-                                        min="0.1"
-                                        max="4"
-                                        step="0.01"
-                                        value={data.images[activeImageIndex].scale}
-                                        onChange={(e) => handleUpdateImage(activeImageIndex, { scale: parseFloat(e.target.value) })}
-                                        className="studio-range w-full"
-                                    />
-                                </div>
-                            )}
-
-                            <style>{`
-                                .images-list-mini { display: flex; flex-direction: column; gap: 0.5rem; max-height: 200px; overflow-y: auto; padding-right: 5px; }
-                                .image-item-row { display: flex; align-items: center; gap: 0.8rem; background: #1a1a1a; padding: 0.5rem; border-radius: 8px; border: 1px solid #333; cursor: pointer; transition: all 0.2s; }
-                                .image-item-row.active { border-color: var(--secondary); background: #222; }
-                                .img-preview-small { width: 40px; height: 40px; border-radius: 4px; overflow: hidden; background: #000; display: flex; align-items: center; justify-content: center; }
-                                .img-preview-small img { width: 100%; height: 100%; object-fit: contain; }
-                                .img-actions { display: flex; gap: 4px; margin-left: auto; }
-                                .img-action-btn { background: #333; border: none; color: #fff; width: 28px; height: 28px; border-radius: 4px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.2s; }
-                                .img-action-btn:hover { background: #444; }
-                                .img-action-btn.magic { color: #F4A261; }
-                                .img-action-btn.delete:hover { background: #ef4444; }
-                            `}</style>
-                        </div>
-
-                        {/* BRANDING */}
-                        <div className="control-group">
-                            <label>Store Branding</label>
-                            <div className="field-row gap-2 mb-4">
-                                <label className="upload-trigger flex-1" htmlFor="logo-upload" style={{ margin: 0 }}>
-                                    <Upload size={14} />
-                                    <span>{data.logo ? 'Change Logo' : 'Upload Logo'}</span>
-                                </label>
-                                <input id="logo-upload" type="file" accept="image/*" onChange={handleLogoUpload} className="hidden" />
-
-                                {data.logo && (
-                                    <button
-                                        className="magic-btn"
-                                        onClick={() => setData(prev => ({ ...prev, logo: null }))}
-                                        title="Remove Logo"
-                                        style={{ background: '#ef4444', width: '44px', padding: 0 }}
-                                    >
-                                        ✕
-                                    </button>
-                                )}
-                            </div>
-                            <div className="field-group">
-                                <div className="field-label">Store Name (Fallback)</div>
-                                <input name="branding" ref={inputRefs.branding} value={data.branding} onChange={handleChange} className="control-input" />
-                            </div>
-                        </div>
-                    </div>
-                </aside>
-            </main>
-
-            <BulkManager
-                isOpen={isBulkOpen}
-                onClose={() => setIsBulkOpen(false)}
-                onApplyItem={handleApplyBulkItem}
-                onDownloadAll={handleDownloadAll}
-                apiKey={apiKey}
-            />
-
-            {
-                isBatchExporting && (
-                    <div className="batch-overlay">
-                        <div className="batch-loader">
-                            <div className="spinner"></div>
-                            <h3>GENERATING BATCH...</h3>
-                            <p>Please don't close this tab while your flyers are downloading.</p>
-                        </div>
-                    </div>
-                )
-            }
-
-            <ImageAdjuster
-                isOpen={isAdjusterOpen}
-                onClose={() => setIsAdjusterOpen(false)}
-                onApply={(adj) => handleUpdateImage(activeImageIndex, adj)}
-                image={data.images?.[activeImageIndex]?.url}
-                initialScale={data.images?.[activeImageIndex]?.scale || 1}
-                initialX={data.images?.[activeImageIndex]?.x || 0}
-                initialY={data.images?.[activeImageIndex]?.y || 0}
-            />
-        </div>
-    );
+      {adjusting ? (
+        <ImageAdjuster
+          key={adjusting.id}
+          open
+          image={adjusting}
+          aspect={adjuster.aspect}
+          onApply={(image) => {
+            patchImage(adjusting.id, { x: image.x, y: image.y, scale: image.scale });
+            setAdjuster(null);
+          }}
+          onClose={() => setAdjuster(null)}
+        />
+      ) : null}
+    </div>
+  );
 }
-
-export default SingleFlyer;

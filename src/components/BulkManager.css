@@ -1,0 +1,332 @@
+.bulk {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.bulk-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.bulk-section__title {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--text);
+}
+
+/* ---------- Step 1: sources ---------- */
+
+.bulk-sources {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: var(--space-3);
+}
+
+.bulk-source {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-2) var(--space-3);
+  align-items: start;
+  padding: var(--space-4);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.bulk-source__icon {
+  margin-top: 2px;
+  color: var(--accent);
+}
+
+.bulk-source__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.bulk-source__text strong {
+  color: var(--text);
+}
+
+.bulk-source__actions {
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.bulk-alert {
+  padding: var(--space-3);
+  background: var(--danger-soft);
+  border-radius: var(--radius);
+  font-size: var(--text-sm);
+  color: var(--danger);
+  overflow-wrap: anywhere;
+}
+
+.bulk-help {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.bulk-help summary {
+  width: fit-content;
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+}
+
+.bulk-help[open] summary {
+  margin-bottom: var(--space-2);
+}
+
+.bulk-help__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-bottom: var(--space-2);
+}
+
+.bulk-help__row {
+  display: grid;
+  grid-template-columns: minmax(110px, 170px) minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.bulk-help__row dt {
+  color: var(--text);
+}
+
+/* ---------- Step 2: review ---------- */
+
+.bulk-review-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.bulk-summary {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.bulk-review-head__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-inline-start: auto;
+}
+
+.bulk-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  font-size: var(--text-sm);
+}
+
+.bulk-confirm > span {
+  flex: 1 1 240px;
+}
+
+.bulk-queue {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-height: min(48dvh, 440px);
+  padding: var(--space-2);
+  overflow-y: auto;
+  list-style: none;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.bulk-row {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-2) var(--space-3);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.bulk-row__thumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  overflow: hidden;
+  background: #ffffff;
+  border-radius: var(--radius-sm);
+  color: #9aa1ad;
+}
+
+.bulk-row__thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.bulk-row__info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.bulk-row__name {
+  overflow: hidden;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bulk-row__name.is-empty {
+  font-weight: 400;
+  font-style: italic;
+  color: var(--text-faint);
+}
+
+.bulk-row__details {
+  overflow: hidden;
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bulk-row__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin-top: 2px;
+}
+
+.bulk-row__chips .chip {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bulk-row__error {
+  font-size: var(--text-xs);
+  color: var(--danger);
+}
+
+.bulk-row__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1);
+}
+
+.bulk-empty {
+  min-height: 160px;
+}
+
+/* ---------- Footer ---------- */
+
+.bulk-footnote {
+  flex: 1 1 220px;
+  align-self: center;
+}
+
+.bulk-progress {
+  display: flex;
+  flex: 1 1 220px;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.bulk-progress__label {
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.bulk-progress__bar {
+  width: 100%;
+  height: 6px;
+  appearance: none;
+  overflow: hidden;
+  background: var(--surface-3);
+  border: 0;
+  border-radius: 3px;
+  accent-color: var(--accent);
+}
+
+.bulk-progress__bar::-webkit-progress-bar {
+  background: var(--surface-3);
+}
+
+.bulk-progress__bar::-webkit-progress-value {
+  background: var(--accent);
+}
+
+.bulk-progress__bar::-moz-progress-bar {
+  background: var(--accent);
+}
+
+/* ---------- Drag and drop ---------- */
+
+.bulk-dropzone {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-5);
+  background: var(--surface);
+  border: 2px dashed var(--accent);
+  border-radius: var(--radius);
+  font-weight: 600;
+  color: var(--accent);
+  text-align: center;
+  opacity: 0.94;
+  pointer-events: none;
+}
+
+/* Off-screen stage for rendering each row to an image. */
+.bulk-render-host {
+  position: fixed;
+  top: 0;
+  left: -10000px;
+  pointer-events: none;
+}
+
+@media (max-width: 640px) {
+  .bulk-row {
+    grid-template-columns: 52px minmax(0, 1fr);
+  }
+
+  .bulk-row__actions {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+
+  .bulk-help__row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}

@@ -1,61 +1,39 @@
-import React from 'react';
-import { Link, useLocation } from 'react-router-dom';
-import { Layout, Grid3X3, ArrowLeft } from 'lucide-react';
+import { Link, NavLink } from 'react-router-dom';
+import { Grid3x3, LayoutTemplate, RectangleVertical, Scissors, Store } from 'lucide-react';
+import { useBrand } from '../hooks/useBrand.js';
+import { Button } from './ui/Button.jsx';
 
-const Navigation = () => {
-  const location = useLocation();
+const LINKS = [
+  { to: '/', label: 'Single flyer', icon: RectangleVertical, end: true },
+  { to: '/grid', label: 'Product grid', icon: Grid3x3 },
+  { to: '/sheet', label: 'Talker sheet', icon: Scissors },
+  { to: '/templates', label: 'Templates', icon: LayoutTemplate },
+];
+
+export default function Navigation() {
+  const { brand, openSettings } = useBrand();
+  const storeName = brand.storeName.trim();
 
   return (
-    <nav className="studio-nav">
-      <Link to="/" className={`nav-item ${location.pathname === '/' ? 'active' : ''}`}>
-        <Layout size={18} />
-        <span>Single Flyer</span>
+    <header className="app-header">
+      <Link to="/" className="app-brand" aria-label="Flyer Studio home">
+        <img src="/favicon.svg" alt="" />
+        <span>Flyer Studio</span>
       </Link>
-      <Link to="/grid" className={`nav-item ${location.pathname === '/grid' ? 'active' : ''}`}>
-        <Grid3X3 size={18} />
-        <span>Grid (3x4)</span>
-      </Link>
-      <Link to="/grid2x2" className={`nav-item ${location.pathname === '/grid2x2' ? 'active' : ''}`}>
-        <Layout size={18} />
-        <span>2x2 Grid</span>
-      </Link>
-
-      <style>{`
-        .studio-nav {
-          display: flex;
-          background: #121212;
-          border-bottom: 1px solid #333;
-          padding: 0 1rem;
-          gap: 1rem;
-          height: 40px;
-          align-items: center;
-        }
-
-        .nav-item {
-          display: flex;
-          align-items: center;
-          gap: 0.5rem;
-          color: #888;
-          text-decoration: none;
-          font-size: 0.75rem;
-          font-weight: bold;
-          padding: 0 0.5rem;
-          height: 100%;
-          border-bottom: 2px solid transparent;
-          transition: all 0.2s;
-        }
-
-        .nav-item:hover {
-          color: #fff;
-        }
-
-        .nav-item.active {
-          color: var(--secondary);
-          border-bottom-color: var(--secondary);
-        }
-      `}</style>
-    </nav>
+      <nav className="app-nav" aria-label="Editors">
+        {LINKS.map((link) => (
+          <NavLink key={link.to} to={link.to} end={link.end} className="app-nav__link" title={link.label}>
+            <link.icon size={16} aria-hidden="true" />
+            <span className="app-nav__label">{link.label}</span>
+          </NavLink>
+        ))}
+      </nav>
+      <div className="app-header__actions">
+        <Button icon={<Store size={16} />} onClick={openSettings} aria-label="Brand settings" title="Store name, logo, currency and other brand settings">
+          <span className="hide-sm">{storeName || 'Brand settings'}</span>
+          <span className="show-sm">Brand</span>
+        </Button>
+      </div>
+    </header>
   );
-};
-
-export default Navigation;
+}

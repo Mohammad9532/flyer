@@ -1,0 +1,120 @@
+/* Pieces shared by the three editors (toolbar helpers and sidebar panels). */
+
+.editor {
+  position: relative;
+}
+
+/* Keyboard users: visible only while focused. */
+.skip-link {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
+  z-index: 20;
+  padding: var(--space-2) var(--space-3);
+  background: var(--accent);
+  border-radius: var(--radius);
+  color: var(--accent-contrast);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.skip-link:not(:focus-visible) {
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* Brand summary */
+.brand-summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.brand-summary__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 24px;
+}
+
+.brand-summary__row dt {
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
+.brand-summary__row dd {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.brand-summary__logo {
+  flex-shrink: 0;
+  width: auto;
+  max-width: 64px;
+  height: 20px;
+  object-fit: contain;
+}
+
+.brand-summary__swatch {
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+}
+
+/* The stage and whatever floats over it (first-run card) */
+.editor-preview__canvas {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.editor-empty {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  width: min(380px, calc(100% - var(--space-5) * 2));
+  padding: var(--space-5);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-pop);
+  text-align: center;
+  transform: translate(-50%, -50%);
+}
+
+.editor-empty__title {
+  font-size: var(--text-lg);
+}
+
+.editor-empty__text {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.editor-empty__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}

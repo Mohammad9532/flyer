@@ -1,329 +1,221 @@
-import React from 'react';
+import { BrandMark, EmptyImagePlaceholder } from './ui/index.js';
+import { SAMPLE_BRAND, hasBrandMark } from '../lib/brand.js';
+import { cx } from '../lib/cx.js';
+import { fontFamily } from '../lib/fonts.js';
+import { imageStyle } from '../lib/image.js';
+import { A4_SHEET } from '../lib/paper.js';
+import { formatPrice, isDiscounted, priceOptions, splitPrice } from '../lib/price.js';
+import { formatValidity } from '../lib/validity.js';
+import { SAMPLE_GRID, getGridLayout, gridThemeVars, isProductEmpty, resolveGridThemeId } from '../templates/index.js';
+import './GridFlyerCanvas.css';
 
-const GridFlyerCanvas = ({ products, template, fontFamily, logo, branding }) => {
-  const renderProduct = (product, index) => {
-    const { name, price, originalPrice, currency, discount, image, imageScale, imageX, imageY } = product;
-
-    return (
-      <div key={index} className="grid-item">
-        <div className="grid-item-inner">
-          {discount && <div className="grid-discount">{discount}</div>}
-          <div className="grid-img-container">
-            {image && (
-              <img
-                src={image}
-                alt={name}
-                style={{ transform: `scale(${imageScale || 1}) translate(${imageX || 0}px, ${imageY || 0}px)` }}
-              />
-            )}
-          </div>
-          <div className="grid-info">
-            <h3 className="grid-prod-name">{name || 'Product ' + (index + 1)}</h3>
-            <div className="grid-price-row">
-              <div className="grid-price">
-                <span className="grid-curr">{currency || 'AED'}</span>
-                <span className="grid-amt">{price || '0.00'}</span>
-              </div>
-              {originalPrice && <span className="grid-old-price">{originalPrice}</span>}
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  };
-
-  return (
-    <div className={`grid-flyer-canvas ${template}`} style={{ fontFamily }}>
-      <div className="grid-header">
-        {logo ? <img src={logo} alt="Logo" className="grid-logo" /> : <div className="grid-branding">{branding || 'SUPERMARKET'}</div>}
-        {template.startsWith('ramadan') && <div className="ramadan-title">RAMADAN KAREEM</div>}
-      </div>
-
-      <div className="grid-container">
-        {products.map((p, i) => renderProduct(p, i))}
-      </div>
-
-      <div className="grid-footer">
-        {template.startsWith('ramadan') && <span>Special Ramadan Offers - Quality You Can Trust</span>}
-        {template === 'luxury' && <span style={{ fontFamily: "'Playfair Display', serif", letterSpacing: '2px' }}>EXCLUSIVELY CRAFTED FOR YOU</span>}
-        {template === 'organic' && <span>FARM FRESH • SUSTAINABLE • 100% NATURAL</span>}
-        {template === 'flash' && <span style={{ fontWeight: 900 }}>⚡ HURRY! LIMITED TIME OFFERS ⚡</span>}
-        {(!template || template === 'standard' || template === 'minimal') && <span>Quality You Can Trust</span>}
-      </div>
-
-      <style>{`
-        .grid-flyer-canvas {
-          width: 8.27in;
-          height: 11.69in;
-          background: white;
-          padding: 0.5in;
-          display: flex;
-          flex-direction: column;
-          position: relative;
-          box-sizing: border-box;
-          box-shadow: 0 30px 60px rgba(0, 0, 0, 0.5);
-          overflow: hidden;
-        }
-
-        .grid-header {
-          height: 1in;
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          border-bottom: 2px solid #eee;
-          margin-bottom: 0.2in;
-        }
-
-        .grid-logo {
-          height: 0.6in;
-          object-fit: contain;
-        }
-
-        .grid-branding {
-          font-size: 1.5rem;
-          font-weight: 900;
-          color: #2D5A27;
-          text-transform: uppercase;
-        }
-
-        .grid-container {
-          flex: 1;
-          display: grid;
-          grid-template-columns: repeat(3, 1fr);
-          grid-template-rows: repeat(4, 1fr);
-          gap: 0.15in;
-        }
-
-        .grid-item {
-          border: 1px solid #eee;
-          border-radius: 8px;
-          padding: 0.1in;
-          display: flex;
-          flex-direction: column;
-          position: relative;
-          background: #fff;
-          transition: all 0.2s;
-        }
-
-        .grid-item-inner {
-          height: 100%;
-          display: flex;
-          flex-direction: column;
-        }
-
-        .grid-discount {
-          position: absolute;
-          top: 0;
-          right: 0;
-          background: #E63946;
-          color: white;
-          padding: 2px 6px;
-          font-size: 0.6rem;
-          font-weight: 900;
-          border-bottom-left-radius: 6px;
-          z-index: 5;
-        }
-
-        .grid-img-container {
-          height: 1.25in;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          overflow: hidden;
-          margin-bottom: 0.1in;
-          position: relative;
-        }
-
-        .grid-img-container img {
-          max-width: 100%;
-          max-height: 100%;
-          object-fit: contain;
-        }
-
-        .grid-info {
-          display: flex;
-          flex-direction: column;
-          gap: 2px;
-        }
-
-        .grid-prod-name {
-          font-size: 0.75rem;
-          font-weight: 800;
-          color: #333;
-          line-height: 1.2;
-          height: 0.3in;
-          display: -webkit-box;
-          -webkit-line-clamp: 2;
-          -webkit-box-orient: vertical;
-          overflow: hidden;
-          margin: 0;
-        }
-
-        .grid-price-row {
-          margin-top: auto;
-          display: flex;
-          align-items: baseline;
-          gap: 5px;
-        }
-
-        .grid-price {
-          color: #E63946;
-          display: flex;
-          align-items: flex-start;
-          gap: 1px;
-        }
-
-        .grid-curr {
-          font-size: 0.5rem;
-          font-weight: 700;
-          margin-top: 2px;
-        }
-
-        .grid-amt {
-          font-size: 1.2rem;
-          font-weight: 900;
-          line-height: 1;
-        }
-
-        .grid-old-price {
-          font-size: 0.6rem;
-          color: #999;
-          text-decoration: line-through;
-        }
-
-        .grid-footer {
-          height: 0.3in;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          font-size: 0.7rem;
-          color: #666;
-          border-top: 1px solid #eee;
-          margin-top: 0.1in;
-          text-transform: uppercase;
-          letter-spacing: 1px;
-        }
-
-        /* --------------------------------- 
-           VARIETY TEMPLATES 
-           --------------------------------- */
-
-        /* 1. Ramadan Theme (Boxed) */
-        [class*="grid-flyer-canvas ramadan"] { background: #1a237e; border: 8px solid #ffd700; }
-        [class*="grid-flyer-canvas ramadan"] .grid-header { border-bottom-color: #ffd700; color: #ffd700; }
-        [class*="grid-flyer-canvas ramadan"] .grid-branding { color: #ffd700; }
-        [class*="grid-flyer-canvas ramadan"] .ramadan-title { font-size: 1.2rem; font-weight: 900; letter-spacing: 2px; }
-        [class*="grid-flyer-canvas ramadan"] .grid-item { background: rgba(255, 255, 255, 0.95); border-color: #ffd700; }
-        [class*="grid-flyer-canvas ramadan"] .grid-footer { border-top-color: #ffd700; color: #ffd700; }
-
-        /* 2. Minimal Theme (BOX-LESS) */
-        .grid-flyer-canvas.minimal { background: #fff; padding: 0.7in; }
-        .grid-flyer-canvas.minimal .grid-item { border: none; background: transparent; padding: 0; }
-        .grid-flyer-canvas.minimal .grid-container { gap: 0.4in; }
-        .grid-flyer-canvas.minimal .grid-prod-name { color: #000; font-weight: 400; text-align: center; }
-        .grid-flyer-canvas.minimal .grid-price-row { justify-content: center; }
-        .grid-flyer-canvas.minimal .grid-header { border-bottom: 1px solid #000; margin-bottom: 0.4in; }
-        .grid-flyer-canvas.minimal .grid-footer { border-top: 1px solid #000; font-weight: 300; }
-
-        /* 3. Modern Theme (Shadow Boxes) */
-        .grid-flyer-canvas.modern { background: #f8fafc; }
-        .grid-flyer-canvas.modern .grid-item { border: none; box-shadow: 0 4px 15px rgba(0,0,0,0.05); border-radius: 12px; }
-        .grid-flyer-canvas.modern .grid-header { background: linear-gradient(90deg, #1e293b, #334155); color: white; padding: 0 0.5in; margin: -0.5in -0.5in 0.3in -0.5in; height: 1.2in; border: none; }
-        .grid-flyer-canvas.modern .grid-branding { color: white; }
-
-        /* 4. Flash Sale (High Contrast) */
-        .grid-flyer-canvas.flash { background: #000; }
-        .grid-flyer-canvas.flash .grid-item { background: #ffff00; border: 2px solid #ff0000; border-radius: 0; }
-        .grid-flyer-canvas.flash .grid-prod-name { color: #000; font-weight: 900; }
-        .grid-flyer-canvas.flash .grid-price { color: #ff0000; }
-        .grid-flyer-canvas.flash .grid-header { background: #ff0000; color: #fff; border: none; margin: -0.5in -0.5in 0.2in -0.5in; padding: 0 0.5in; }
-        .grid-flyer-canvas.flash .grid-branding { color: #fff; }
-        .grid-flyer-canvas.flash .grid-footer { background: #ff0000; color: #fff; margin-bottom: -0.5in; border: none; }
-
-        /* 5. Organic Theme */
-        .grid-flyer-canvas.organic { background: #fdfdf5; border: 1px solid #dcfce7; }
-        .grid-flyer-canvas.organic .grid-item { border: 2px solid #2D5A27; border-radius: 20px; background: #fff; }
-        .grid-flyer-canvas.organic .grid-branding { color: #166534; font-family: 'Playfair Display', serif; }
-        .grid-flyer-canvas.organic .grid-amt { color: #15803d; }
-
-        /* 6. Discount Theme */
-        .grid-flyer-canvas.discount { background: #fff; }
-        .grid-flyer-canvas.discount .grid-item { border: 2px solid #fee2e2; }
-        .grid-flyer-canvas.discount .grid-discount { background: #ef4444; width: 100%; border-radius: 0; position: relative; text-align: center; margin-bottom: 5px; }
-        .grid-flyer-canvas.discount .grid-amt { color: #dc2626; font-size: 1.5rem; }
-
-        /* 7. Bold Theme (BOX-LESS) */
-        .grid-flyer-canvas.bold { background: #fff; }
-        .grid-flyer-canvas.bold .grid-item { border: none; background: transparent; text-align: center; }
-        .grid-flyer-canvas.bold .grid-prod-name { font-size: 1rem; font-weight: 900; text-transform: uppercase; }
-        .grid-flyer-canvas.bold .grid-price-row { justify-content: center; }
-        .grid-flyer-canvas.bold .grid-amt { font-size: 1.8rem; }
-
-        /* 8. Luxury Theme */
-        .grid-flyer-canvas.luxury { background: #121212; color: #d4af37; border: 10px double #d4af37; }
-        .grid-flyer-canvas.luxury .grid-item { background: #1a1a1a; border: 1px solid #d4af37; border-radius: 0; }
-        .grid-flyer-canvas.luxury .grid-branding { color: #d4af37; font-family: 'Playfair Display', serif; }
-        .grid-flyer-canvas.luxury .grid-prod-name { color: #fff; font-family: 'Playfair Display', serif; }
-        .grid-flyer-canvas.luxury .grid-price { color: #d4af37; }
-        .grid-flyer-canvas.luxury .grid-logo { filter: brightness(0) saturate(100%) invert(74%) sepia(43%) saturate(452%) hue-rotate(11deg) brightness(97%) contrast(89%); }
-
-        /* 9. Fresh Theme (BOX-LESS) */
-        .grid-flyer-canvas.fresh { background: #f0fdf4; }
-        .grid-flyer-canvas.fresh .grid-item { border: none; background: transparent; }
-        .grid-flyer-canvas.fresh .grid-img-container { background: #fff; border-radius: 50%; width: 1.5in; height: 1.5in; margin: 0 auto 0.1in; box-shadow: 0 4px 10px rgba(0,0,0,0.05); }
-
-        /* 10. Super Store */
-        .grid-flyer-canvas.superstore { background: #fff; }
-        .grid-flyer-canvas.superstore .grid-header { background: #1d4ed8; color: #fff; padding: 0 0.5in; margin: -0.5in -0.5in 0.2in -0.5in; }
-        .grid-flyer-canvas.superstore .grid-branding { color: #fff; }
-        .grid-flyer-canvas.superstore .grid-item { border-radius: 0; border: 3px solid #1d4ed8; }
-        .grid-flyer-canvas.superstore .grid-price { background: #fbbf24; color: #1e3a8a; padding: 2px 8px; border-radius: 4px; }
-
-        /* 11. BOGO Theme */
-        .grid-flyer-canvas.bogo .grid-item { border: 2px solid #db2777; }
-        .grid-flyer-canvas.bogo .grid-discount { background: #db2777; font-size: 0.8rem; padding: 4px 10px; }
-        .grid-flyer-canvas.bogo .grid-amt { color: #be185d; }
-
-        /* 12. Dark Mode */
-        .grid-flyer-canvas.dark { background: #1f2937; color: #f3f4f6; }
-        .grid-flyer-canvas.dark .grid-item { background: #374151; border-color: #4b5563; }
-        .grid-flyer-canvas.dark .grid-prod-name { color: #fff; }
-        .grid-flyer-canvas.dark .grid-amt { color: #10b981; }
-        .grid-flyer-canvas.dark .grid-header { border-bottom-color: #4b5563; }
-        .grid-flyer-canvas.dark .grid-branding { color: #10b981; }
-
-        /* 13. Elegant (BOX-LESS) */
-        .grid-flyer-canvas.elegant { background: #fff; }
-        .grid-flyer-canvas.elegant .grid-item { border: none; border-bottom: 1px solid #f3f4f6; border-radius: 0; padding: 0.2in 0; }
-        .grid-flyer-canvas.elegant .grid-prod-name { font-family: 'Playfair Display', serif; font-size: 0.9rem; font-style: italic; }
-        .grid-flyer-canvas.elegant .grid-amt { color: #000; font-weight: 300; }
-
-        /* 14. Clearance */
-        .grid-flyer-canvas.clearance { background: #fffbeb; }
-        .grid-flyer-canvas.clearance .grid-header { background: #f59e0b; color: white; border: none; padding: 0 0.5in; margin: -0.5in -0.5in 0.2in -0.5in; }
-        .grid-flyer-canvas.clearance .grid-branding { color: white; }
-        .grid-flyer-canvas.clearance .grid-item { border: 2px solid #d97706; border-style: dashed; }
-        .grid-flyer-canvas.clearance .grid-amt { color: #b45309; }
-
-        /* 15. Neon Night */
-        .grid-flyer-canvas.neon { background: #000; }
-        .grid-flyer-canvas.neon .grid-item { background: #000; border: 1px solid #0ff; box-shadow: 0 0 10px #0ff; }
-        .grid-flyer-canvas.neon .grid-prod-name { color: #fff; text-shadow: 0 0 5px #0ff; }
-        .grid-flyer-canvas.neon .grid-amt { color: #f0f; text-shadow: 0 0 5px #f0f; }
-        .grid-flyer-canvas.neon .grid-header { border-bottom: 2px solid #f0f; box-shadow: 0 5px 15px #f0f; }
-        .grid-flyer-canvas.neon .grid-branding { color: #0ff; text-shadow: 0 0 10px #0ff; }
-
-        @media print {
-          .grid-flyer-canvas {
-            box-shadow: none;
-            margin: 0;
-            -webkit-print-color-adjust: exact;
-            print-color-adjust: exact;
-          }
-        }
-      `}</style>
-    </div>
-  );
+const ORNAMENT_PATHS = {
+  leaf: <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.5 19 2c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10Zm-9 1c0-3 1.9-5.4 5.1-6 2.4-.5 4.9-2 5.9-3-2 3.5-5 4.5-7 5.5-1.5.8-2 2-2 3.5Z" />,
+  bolt: <path d="M13 2 3 14h8l-1 8 10-12h-8l1-8Z" />,
+  crescent: (
+    <>
+      <path d="M20.5 14.5A9 9 0 1 1 9.5 3.5a7.2 7.2 0 0 0 11 11Z" />
+      <path d="m17 3 .9 2.1 2.3.2-1.75 1.5.55 2.2L17 7.8l-2 1.2.55-2.2L13.8 5.3l2.3-.2Z" />
+    </>
+  ),
+  diamond: <path d="M12 2 22 12 12 22 2 12Zm0 4.2L6.2 12 12 17.8 17.8 12Z" fillRule="evenodd" />,
+  sun: (
+    <>
+      <circle cx="12" cy="12" r="5" />
+      <path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+    </>
+  ),
+  star: <path d="M12 0l2.8 5.2L20.5 3.5l-1.7 5.7L24 12l-5.2 2.8 1.7 5.7-5.7-1.7L12 24l-2.8-5.2-5.7 1.7 1.7-5.7L0 12l5.2-2.8L3.5 3.5l5.7 1.7Z" />,
+  lantern: (
+    <>
+      <path d="M11.4 0h1.2v4h-1.2Z" />
+      <path d="M9 4h6l1 2H8Z" />
+      <path d="M8 6.5h8c2.2 2.8 2.2 7.2 0 10H8c-2.2-2.8-2.2-7.2 0-10Zm3.2 1.7c-.9 2.2-.9 4.4 0 6.6h1.6c.9-2.2.9-4.4 0-6.6Z" fillRule="evenodd" />
+      <path d="M9 17h6l-1 2h-4Z" />
+      <path d="M11.4 19.5h1.2V24h-1.2Z" />
+    </>
+  ),
 };
 
-export default GridFlyerCanvas;
+const THEME_ORNAMENT = {
+  fresh: 'leaf',
+  organic: 'leaf',
+  flash: 'bolt',
+  luxury: 'diamond',
+  summer: 'sun',
+  festive: 'star',
+  ramadan: 'crescent',
+  'ramadan-gold': 'star',
+  'ramadan-lantern': 'lantern',
+  'ramadan-mubarak': 'crescent',
+};
+
+function Ornament({ kind, side }) {
+  return (
+    <svg className={cx('gc-ornament', `gc-ornament--${side}`)} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      {ORNAMENT_PATHS[kind]}
+    </svg>
+  );
+}
+
+function Price({ value, options, clickProps }) {
+  const price = splitPrice(value, options);
+  if (!price.text) return null;
+  if (!price.numeric) {
+    return <span className="gc-price gc-price--text" dir="auto" {...clickProps}>{price.text}</span>;
+  }
+  const currency = price.currency ? <span className="gc-currency">{price.currency}</span> : null;
+  return (
+    <span className="gc-price" dir="ltr" {...clickProps}>
+      {price.position === 'before' ? currency : null}
+      <span className="gc-amount">
+        {price.whole}
+        {price.fraction ? <span className="gc-fraction">.{price.fraction}</span> : null}
+      </span>
+      {price.position === 'after' ? currency : null}
+    </span>
+  );
+}
+
+const activate = (handler) => (event) => {
+  if (event.key !== 'Enter' && event.key !== ' ') return;
+  event.preventDefault();
+  event.stopPropagation();
+  handler();
+};
+
+/**
+ * The A4 product grid. Pure: props in, markup out. See CONTRACT 6.2.
+ * With no props it draws the sample grid, which is how thumbnails use it.
+ */
+export default function GridFlyerCanvas({
+  data = SAMPLE_GRID,
+  brand = SAMPLE_BRAND,
+  interactive = false,
+  activeIndex = -1,
+  onSelectProduct,
+  onRequestImage,
+  onFieldClick,
+}) {
+  const theme = resolveGridThemeId(data.theme);
+  const layout = getGridLayout(data.layout);
+  const products = (data.products || []).slice(0, layout.columns * layout.rows);
+  const options = priceOptions(brand);
+  const headline = (data.headline || '').trim();
+  const footerNote = (data.footerNote || '').trim();
+  const validity = formatValidity(data.validity, { fallback: brand.validityText });
+  const tagline = (brand.tagline || '').trim();
+  const showBrand = hasBrandMark(brand);
+  const ornament = THEME_ORNAMENT[theme];
+
+  // Click-to-edit: sheet-level text is keyboard reachable, per-product text is
+  // reached through its cell (one tab stop per product).
+  const editable = interactive && typeof onFieldClick === 'function';
+  const sheetField = (field) => (editable ? {
+    'data-field': field,
+    role: 'button',
+    tabIndex: 0,
+    onClick: () => onFieldClick(field, -1),
+    onKeyDown: activate(() => onFieldClick(field, -1)),
+  } : null);
+  const productField = (field, index) => (editable ? {
+    'data-field': field,
+    onClick: (event) => {
+      event.stopPropagation();
+      onFieldClick(field, index);
+    },
+  } : null);
+
+  return (
+    <div
+      className="grid-canvas"
+      data-theme={theme}
+      data-layout={layout.id}
+      data-interactive={interactive ? '' : undefined}
+      dir={brand.direction === 'rtl' ? 'rtl' : 'ltr'}
+      style={{
+        width: A4_SHEET.width,
+        height: A4_SHEET.height,
+        fontFamily: fontFamily(data.font),
+        ...gridThemeVars(theme),
+        '--brand-accent': brand.accent,
+      }}
+    >
+      {showBrand || headline ? (
+        <header className="gc-header">
+          {ornament ? <Ornament kind={ornament} side="start" /> : null}
+          {ornament ? <Ornament kind={ornament} side="end" /> : null}
+          {showBrand ? (
+            <span className="gc-brand-wrap" {...sheetField('brand')}>
+              <BrandMark brand={brand} className="gc-brand" />
+            </span>
+          ) : null}
+          {headline ? <h1 className="gc-headline" dir="auto" {...sheetField('headline')}>{headline}</h1> : null}
+        </header>
+      ) : null}
+
+      <div
+        className="gc-grid"
+        style={{
+          gridTemplateColumns: `repeat(${layout.columns}, minmax(0, 1fr))`,
+          gridTemplateRows: `repeat(${layout.rows}, minmax(0, 1fr))`,
+        }}
+      >
+        {products.map((product, index) => {
+          const empty = isProductEmpty(product);
+          const image = product.images?.[0];
+          const name = (product.productName || '').trim();
+          const description = (product.description || '').trim();
+          const badge = (product.badge || '').trim();
+          const unit = (product.unit || '').trim();
+          const was = isDiscounted(product.originalPrice, product.price) ? formatPrice(product.originalPrice, options) : '';
+          const hasPrice = Boolean(String(product.price ?? '').trim());
+          const select = () => onSelectProduct?.(index);
+          const cellProps = interactive ? {
+            role: 'button',
+            tabIndex: 0,
+            'aria-label': name ? `Product ${index + 1}: ${name}` : `Product ${index + 1}`,
+            'aria-pressed': index === activeIndex,
+            onClick: select,
+            onKeyDown: activate(select),
+          } : null;
+
+          return (
+            <article key={product.id || index} className={cx('gc-cell', empty && 'gc-cell--empty', badge && 'gc-cell--badged')} {...cellProps}>
+              {badge ? <span className="gc-badge" dir="auto" {...productField('badge', index)}>{badge}</span> : null}
+              <div className="gc-image flyer-image-slot" data-image-slot="">
+                {image ? <img src={image.src} style={imageStyle(image)} alt="" draggable={false} /> : null}
+                {!image && interactive ? <EmptyImagePlaceholder compact onClick={() => onRequestImage?.(index)} /> : null}
+              </div>
+              {empty ? null : (
+                <div className="gc-info">
+                  {name ? <h2 className="gc-name" dir="auto" {...productField('productName', index)}>{name}</h2> : null}
+                  {description ? <p className="gc-desc" dir="auto" {...productField('description', index)}>{description}</p> : null}
+                  {hasPrice ? (
+                    <div className="gc-pricing">
+                      {was ? <span className="gc-was" dir="ltr" {...productField('originalPrice', index)}>{was}</span> : null}
+                      <Price value={product.price} options={options} clickProps={productField('price', index)} />
+                      {unit ? <span className="gc-unit" dir="auto" {...productField('unit', index)}>{unit}</span> : null}
+                    </div>
+                  ) : null}
+                </div>
+              )}
+              {empty && interactive ? (
+                <span className="gc-placeholder" data-export-ignore="">Product {index + 1}</span>
+              ) : null}
+              {interactive && index === activeIndex ? <span className="gc-selection" data-export-ignore="" /> : null}
+            </article>
+          );
+        })}
+      </div>
+
+      {footerNote || validity || tagline ? (
+        <footer className="gc-footer">
+          {footerNote ? <span className="gc-footer__note" dir="auto" {...sheetField('footerNote')}>{footerNote}</span> : null}
+          {validity ? <span className="gc-footer__validity" dir="auto" {...sheetField('validity')}>{validity}</span> : null}
+          {tagline ? <span className="gc-footer__tagline" dir="auto" {...sheetField('brand')}>{tagline}</span> : null}
+        </footer>
+      ) : null}
+    </div>
+  );
+}

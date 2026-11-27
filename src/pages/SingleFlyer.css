@@ -1,0 +1,92 @@
+/* Single-flyer editor. Layout, panels and controls come from App.css and ui.css;
+   this file only styles what is specific to this page (prefix: sf-). */
+
+/* Photo list */
+.sf-images {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  list-style: none;
+}
+
+.sf-image {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  padding: var(--space-2);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.sf-image.is-active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.sf-image__select {
+  display: flex;
+  flex: 1 1 96px;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  color: var(--text);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-align: start;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.sf-image__thumb {
+  display: block;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  overflow: hidden;
+  background:
+    repeating-conic-gradient(var(--surface-3) 0% 25%, var(--surface) 0% 50%) 0 0 / 12px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.sf-image__thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.sf-image__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sf-image__actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 2px;
+  margin-inline-start: auto;
+}
+
+/* Drop target shown over the preview while image files are dragged in */
+.sf-drop {
+  position: absolute;
+  inset: var(--space-3);
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  color: var(--accent);
+  font-size: var(--text-md);
+  font-weight: 600;
+  text-align: center;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  border: 2px dashed var(--accent);
+  border-radius: var(--radius-lg);
+  pointer-events: none;
+}

@@ -1,26 +1,64 @@
-import React from 'react';
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
-import SingleFlyer from './pages/SingleFlyer';
-import GridFlyer from './pages/GridFlyer';
-import Grid2x2Flyer from './pages/Grid2x2Flyer';
-import Navigation from './components/Navigation';
+import { Suspense, lazy } from 'react';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import Navigation from './components/Navigation.jsx';
+import { BrandProvider, BrandSettingsDialog, ErrorBoundary, ToastProvider } from './components/ui/index.js';
 import './App.css';
 
-function App() {
+const SingleFlyer = lazy(() => import('./pages/SingleFlyer.jsx'));
+const GridFlyer = lazy(() => import('./pages/GridFlyer.jsx'));
+const SheetFlyer = lazy(() => import('./pages/SheetFlyer.jsx'));
+const TemplateGallery = lazy(() => import('./pages/TemplateGallery.jsx'));
+const NotFound = lazy(() => import('./pages/NotFound.jsx'));
+
+function PageLoading() {
   return (
-    <Router>
-      <div className="app-main-wrapper" style={{ display: 'flex', flexDirection: 'column', height: '100vh' }}>
-        <Navigation />
-        <div style={{ flex: 1, overflow: 'hidden' }}>
-          <Routes>
-            <Route path="/" element={<SingleFlyer />} />
-            <Route path="/grid" element={<GridFlyer />} />
-            <Route path="/grid2x2" element={<Grid2x2Flyer />} />
-          </Routes>
-        </div>
-      </div>
-    </Router>
+    <div className="loading-state" role="status">
+      <span className="spinner" aria-hidden="true" />
+      <span>Loading…</span>
+    </div>
   );
 }
 
-export default App;
+/** /grid2x2 was the sheet's first address; old links keep working, query string included. */
+function SheetRedirect() {
+  const location = useLocation();
+  return <Navigate to={{ pathname: '/sheet', search: location.search }} replace />;
+}
+
+function Shell() {
+  const location = useLocation();
+  return (
+    <div className="app-shell">
+      <Navigation />
+      <main className="app-main">
+        <ErrorBoundary resetKey={location.pathname}>
+          <Suspense fallback={<PageLoading />}>
+            <Routes>
+              <Route path="/" element={<SingleFlyer />} />
+              <Route path="/grid" element={<GridFlyer />} />
+              <Route path="/sheet" element={<SheetFlyer />} />
+              <Route path="/grid2x2" element={<SheetRedirect />} />
+              <Route path="/templates" element={<TemplateGallery />} />
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </Suspense>
+        </ErrorBoundary>
+      </main>
+      <BrandSettingsDialog />
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <ErrorBoundary>
+      <ToastProvider>
+        <BrandProvider>
+          <BrowserRouter>
+            <Shell />
+          </BrowserRouter>
+        </BrandProvider>
+      </ToastProvider>
+    </ErrorBoundary>
+  );
+}

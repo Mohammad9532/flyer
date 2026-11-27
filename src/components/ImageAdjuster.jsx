@@ -1,312 +1,215 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { motion, useMotionValue, useSpring } from 'framer-motion';
-import { X, Check, ZoomIn, ZoomOut, Move } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Check, Crosshair, Expand, Minimize, Undo2, ZoomIn, ZoomOut } from 'lucide-react';
+import { Button, IconButton, Modal } from './ui/index.js';
+import { IMAGE_SCALE_MAX, IMAGE_SCALE_MIN, clampImage, dragToOffset, imageStyle } from '../lib/image.js';
+import './ImageAdjuster.css';
 
-const ImageAdjuster = ({ isOpen, onClose, onApply, image, initialScale = 1, initialX = 0, initialY = 0 }) => {
-  const [scale, setScale] = useState(initialScale);
-  const x = useMotionValue(initialX);
-  const y = useMotionValue(initialY);
+const DEFAULT_ASPECT = 4 / 3;
+const ZOOM_STEP = 1.1;
+const WHEEL_STEP = 1.06;
+const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
-  const containerRef = useRef(null);
+const round = (value) => Math.round(value * 100) / 100;
+
+function framing(image) {
+  const { x, y, scale } = clampImage(image || {});
+  return { x: round(x), y: round(y), scale: round(scale) };
+}
+
+const sameFraming = (a, b) => a.x === b.x && a.y === b.y && a.scale === b.scale;
+
+/**
+ * Reposition and zoom one placed image inside a frame shaped like its real slot.
+ * The frame is a `.flyer-image-slot` and the image uses `imageStyle`, exactly as
+ * on the canvases, so what is framed here is what the flyer shows at any paper size.
+ *
+ * Render it with `key={image.id}` so the local state starts from the image.
+ *
+ * open: boolean
+ * image: placed image { id, src, x, y, scale } | null
+ * aspect: slot width / height (measureSlotAspect)
+ * onChange?(patch): live preview while editing; on cancel the opening values are sent back
+ * onApply(image): final clamped image; the dialog then calls onClose
+ * onClose()
+ * title?: string
+ */
+export default function ImageAdjuster({ open, image, aspect = DEFAULT_ASPECT, onChange, onApply, onClose, title = 'Adjust photo' }) {
+  const [original] = useState(() => framing(image));
+  const [draft, setDraft] = useState(original);
+  const [naturalAspect, setNaturalAspect] = useState(null);
+  const [dragging, setDragging] = useState(false);
+  const draftRef = useRef(original);
+  const frameRef = useRef(null);
+  const dragRef = useRef(null);
+  const onChangeRef = useRef(onChange);
 
   useEffect(() => {
-    if (isOpen) {
-      setScale(initialScale);
-      x.set(initialX);
-      y.set(initialY);
-    }
-  }, [isOpen, initialScale, initialX, initialY]);
+    onChangeRef.current = onChange;
+  });
 
-  if (!isOpen) return null;
-
-  const handleApply = () => {
-    onApply({
-      scale,
-      x: x.get(),
-      y: y.get()
+  const update = useCallback((patch) => {
+    const next = framing({ ...draftRef.current, ...patch });
+    if (sameFraming(next, draftRef.current)) return;
+    draftRef.current = next;
+    setDraft(next);
+    const applied = {};
+    Object.keys(patch).forEach((key) => {
+      applied[key] = next[key];
     });
-    onClose();
+    onChangeRef.current?.(applied);
+  }, []);
+
+  const hasImage = Boolean(image?.src);
+  const slotAspect = Number.isFinite(aspect) && aspect > 0 ? Math.min(5, Math.max(0.2, aspect)) : DEFAULT_ASPECT;
+
+  // React registers wheel listeners as passive, so the page-scroll default can
+  // only be cancelled from a native listener.
+  useEffect(() => {
+    const frame = frameRef.current;
+    if (!open || !hasImage || !frame) return undefined;
+    const onWheel = (event) => {
+      event.preventDefault();
+      const factor = event.deltaY < 0 ? WHEEL_STEP : 1 / WHEEL_STEP;
+      update({ scale: draftRef.current.scale * factor });
+    };
+    frame.addEventListener('wheel', onWheel, { passive: false });
+    return () => frame.removeEventListener('wheel', onWheel);
+  }, [open, hasImage, update]);
+
+  if (!hasImage) return null;
+
+  const fillScale = naturalAspect ? Math.max(naturalAspect / slotAspect, slotAspect / naturalAspect) : 1;
+  const changed = !sameFraming(draft, original);
+
+  const zoomBy = (factor) => update({ scale: draftRef.current.scale * factor });
+
+  const cancel = () => {
+    if (changed) onChangeRef.current?.(original);
+    onClose?.();
+  };
+
+  const apply = () => {
+    onApply?.(clampImage({ ...image, ...draftRef.current }));
+    onClose?.();
+  };
+
+  const onPointerDown = (event) => {
+    if (event.button !== 0 && event.pointerType === 'mouse') return;
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+    dragRef.current = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, start: draftRef.current };
+    setDragging(true);
+  };
+
+  const onPointerMove = (event) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    update(dragToOffset(drag.start, event.clientX - drag.startX, event.clientY - drag.startY, rect));
+  };
+
+  const endDrag = (event) => {
+    if (dragRef.current?.pointerId !== event.pointerId) return;
+    dragRef.current = null;
+    setDragging(false);
+  };
+
+  const onKeyDown = (event) => {
+    const tag = event.target.tagName;
+    if (event.key === 'Enter') {
+      if (tag === 'BUTTON') return;
+      event.preventDefault();
+      apply();
+      return;
+    }
+    if (tag === 'INPUT') return;
+    if (event.key in ARROWS) {
+      event.preventDefault();
+      const step = event.shiftKey ? 5 : 1;
+      const [dx, dy] = ARROWS[event.key];
+      update({ x: draftRef.current.x + dx * step, y: draftRef.current.y + dy * step });
+    } else if (event.key === '+' || event.key === '=') {
+      event.preventDefault();
+      zoomBy(ZOOM_STEP);
+    } else if (event.key === '-' || event.key === '_') {
+      event.preventDefault();
+      zoomBy(1 / ZOOM_STEP);
+    }
   };
 
   return (
-    <div className="adjuster-overlay">
-      <motion.div
-        initial={{ opacity: 0, scale: 0.9 }}
-        animate={{ opacity: 1, scale: 1 }}
-        className="adjuster-modal"
-      >
-        <div className="adjuster-header">
-          <h3><Move size={18} /> ADJUST IMAGE</h3>
-          <button onClick={onClose} className="adjuster-close"><X size={20} /></button>
-        </div>
-
-        <div className="adjuster-content">
-          <div className="adjuster-viewport-wrapper">
-            <div className="adjuster-viewport" ref={containerRef}>
-              <motion.div
-                drag
-                dragElastic={0}
-                dragMomentum={false}
-                style={{ x, y, scale }}
-                className="adjuster-img-container"
-              >
-                <img src={image} alt="Crop preview" draggable="false" />
-              </motion.div>
-
-              {/* Visual Guidelines */}
-              <div className="guideline guideline-h" />
-              <div className="guideline guideline-v" />
-              <div className="corner-tl" />
-              <div className="corner-tr" />
-              <div className="corner-bl" />
-              <div className="corner-br" />
-            </div>
-          </div>
-
-          <div className="adjuster-controls">
-            <div className="control-row">
-              <ZoomOut size={16} />
-              <input
-                type="range"
-                min="0.1"
-                max="5"
-                step="0.01"
-                value={scale}
-                onChange={(e) => setScale(parseFloat(e.target.value))}
-                className="studio-range"
-              />
-              <ZoomIn size={16} />
-              <span className="scale-val">{Math.round(scale * 100)}%</span>
-            </div>
-
-            <div className="control-hints">
-              <p>Drag the image to position it. Use the slider to zoom.</p>
-            </div>
+    <Modal
+      open={open}
+      onClose={cancel}
+      title={title}
+      description="Drag the photo to move it. Scroll or use the slider to zoom."
+      size="md"
+      initialFocusRef={frameRef}
+      footer={(
+        <>
+          <Button variant="ghost" icon={<Undo2 size={16} />} onClick={() => update(original)} disabled={!changed}>Undo changes</Button>
+          <Button onClick={cancel}>Cancel</Button>
+          <Button variant="primary" icon={<Check size={16} />} onClick={apply}>Apply</Button>
+        </>
+      )}
+    >
+      <div className="adjuster" onKeyDown={onKeyDown}>
+        <div className="adjuster-stage">
+          <div
+            ref={frameRef}
+            className={dragging ? 'adjuster-frame flyer-image-slot is-dragging' : 'adjuster-frame flyer-image-slot'}
+            style={{ aspectRatio: String(slotAspect), '--adjuster-aspect': slotAspect }}
+            role="group"
+            tabIndex={0}
+            aria-label="Photo position. Arrow keys move the photo, Shift moves it further, plus and minus zoom, Enter applies."
+            onPointerDown={onPointerDown}
+            onPointerMove={onPointerMove}
+            onPointerUp={endDrag}
+            onPointerCancel={endDrag}
+          >
+            <img
+              className="adjuster-image"
+              src={image.src}
+              alt=""
+              draggable={false}
+              style={imageStyle(draft)}
+              onLoad={(event) => {
+                const { naturalWidth, naturalHeight } = event.currentTarget;
+                if (naturalWidth && naturalHeight) setNaturalAspect(naturalWidth / naturalHeight);
+              }}
+            />
+            <div className="adjuster-guides" aria-hidden="true" />
           </div>
         </div>
 
-        <div className="adjuster-footer">
-          <button onClick={onClose} className="adjuster-btn-secondary">CANCEL</button>
-          <button onClick={handleApply} className="adjuster-btn-primary">
-            <Check size={18} />
-            APPLY CHANGES
-          </button>
+        <div className="adjuster-zoom">
+          <IconButton label="Zoom out" size="sm" onClick={() => zoomBy(1 / ZOOM_STEP)} disabled={draft.scale <= IMAGE_SCALE_MIN}>
+            <ZoomOut size={16} />
+          </IconButton>
+          <input
+            className="range adjuster-zoom__slider"
+            type="range"
+            aria-label="Zoom"
+            min={IMAGE_SCALE_MIN}
+            max={IMAGE_SCALE_MAX}
+            step={0.01}
+            value={draft.scale}
+            onChange={(event) => update({ scale: Number(event.target.value) })}
+          />
+          <IconButton label="Zoom in" size="sm" onClick={() => zoomBy(ZOOM_STEP)} disabled={draft.scale >= IMAGE_SCALE_MAX}>
+            <ZoomIn size={16} />
+          </IconButton>
+          <output className="adjuster-zoom__value">{Math.round(draft.scale * 100)}%</output>
         </div>
-      </motion.div>
 
-      <style>{`
-        .adjuster-overlay {
-          position: fixed;
-          top: 0;
-          left: 0;
-          right: 0;
-          bottom: 0;
-          background: rgba(0,0,0,0.85);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          z-index: 10000;
-          backdrop-filter: blur(8px);
-        }
-
-        .adjuster-modal {
-          background: #1a1a1a;
-          border: 1px solid #333;
-          border-radius: 16px;
-          width: 90%;
-          max-width: 500px;
-          overflow: hidden;
-          box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
-        }
-
-        .adjuster-header {
-          padding: 1.2rem;
-          background: #121212;
-          border-bottom: 1px solid #333;
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-        }
-
-        .adjuster-header h3 {
-          margin: 0;
-          font-size: 0.9rem;
-          font-weight: 800;
-          letter-spacing: 1px;
-          display: flex;
-          align-items: center;
-          gap: 10px;
-          color: #eee;
-        }
-
-        .adjuster-close {
-          background: transparent;
-          border: none;
-          color: #666;
-          cursor: pointer;
-          transition: color 0.2s;
-        }
-
-        .adjuster-close:hover {
-          color: #fff;
-        }
-
-        .adjuster-content {
-          padding: 1.5rem;
-        }
-
-        .adjuster-viewport-wrapper {
-          background: #000;
-          border-radius: 12px;
-          overflow: hidden;
-          margin-bottom: 1.5rem;
-          border: 2px solid #333;
-          aspect-ratio: 1;
-          position: relative;
-        }
-
-        .adjuster-viewport {
-          width: 100%;
-          height: 100%;
-          position: relative;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          cursor: move;
-        }
-
-        .adjuster-img-container {
-          position: absolute;
-          width: 100%;
-          height: 100%;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-        }
-
-        .adjuster-img-container img {
-          max-width: 100%;
-          max-height: 100%;
-          object-fit: contain;
-          pointer-events: none;
-        }
-
-        /* Guidelines */
-        .guideline {
-          position: absolute;
-          background: rgba(45, 90, 39, 0.3);
-          pointer-events: none;
-        }
-        .guideline-h { width: 100%; height: 1px; top: 50%; left: 0; }
-        .guideline-v { width: 1px; height: 100%; top: 0; left: 50%; }
-
-        [class^="corner-"] {
-          position: absolute;
-          width: 15px;
-          height: 15px;
-          border: 2px solid var(--secondary, #F4A261);
-          pointer-events: none;
-        }
-        .corner-tl { top: 10px; left: 10px; border-right: none; border-bottom: none; }
-        .corner-tr { top: 10px; right: 10px; border-left: none; border-bottom: none; }
-        .corner-bl { bottom: 10px; left: 10px; border-right: none; border-top: none; }
-        .corner-br { bottom: 10px; right: 10px; border-left: none; border-top: none; }
-
-        .adjuster-controls {
-          background: #252525;
-          padding: 1rem;
-          border-radius: 12px;
-        }
-
-        .control-row {
-          display: flex;
-          align-items: center;
-          gap: 12px;
-          color: #888;
-        }
-
-        .scale-val {
-          min-width: 45px;
-          font-weight: 900;
-          color: var(--secondary, #F4A261);
-          font-size: 0.8rem;
-        }
-
-        .control-hints {
-          margin-top: 0.8rem;
-          font-size: 0.7rem;
-          color: #666;
-          text-align: center;
-        }
-
-        .adjuster-footer {
-          padding: 1.2rem;
-          background: #121212;
-          border-top: 1px solid #333;
-          display: flex;
-          gap: 1rem;
-        }
-
-        .adjuster-btn-primary {
-          flex: 1;
-          background: var(--secondary, #F4A261);
-          color: #000;
-          border: none;
-          padding: 10px;
-          border-radius: 8px;
-          font-weight: 800;
-          font-size: 0.8rem;
-          cursor: pointer;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          gap: 8px;
-          transition: transform 0.2s;
-        }
-
-        .adjuster-btn-primary:hover {
-          transform: translateY(-2px);
-          filter: brightness(1.1);
-        }
-
-        .adjuster-btn-secondary {
-          padding: 10px 20px;
-          background: transparent;
-          border: 1px solid #333;
-          color: #888;
-          border-radius: 8px;
-          font-weight: 700;
-          font-size: 0.8rem;
-          cursor: pointer;
-          transition: all 0.2s;
-        }
-
-        .adjuster-btn-secondary:hover {
-          background: #333;
-          color: #fff;
-        }
-
-        .studio-range {
-          flex: 1;
-          height: 6px;
-          background: #111;
-          border-radius: 10px;
-          appearance: none;
-          outline: none;
-        }
-
-        .studio-range::-webkit-slider-thumb {
-          appearance: none;
-          width: 18px;
-          height: 18px;
-          border-radius: 50%;
-          background: #fff;
-          cursor: pointer;
-          box-shadow: 0 0 10px rgba(0,0,0,0.5);
-        }
-      `}</style>
-    </div>
+        <div className="adjuster-actions">
+          <Button size="sm" icon={<Minimize size={16} />} onClick={() => update({ x: 0, y: 0, scale: 1 })} title="Show the whole photo, centred">Fit</Button>
+          <Button size="sm" icon={<Expand size={16} />} onClick={() => update({ x: 0, y: 0, scale: fillScale })} title="Cover the whole photo area">Fill</Button>
+          <Button size="sm" icon={<Crosshair size={16} />} onClick={() => update({ x: 0, y: 0 })} disabled={draft.x === 0 && draft.y === 0} title="Centre without changing the zoom">Centre</Button>
+          <span className="adjuster-readout" aria-hidden="true">
+            X {Math.round(draft.x)}% · Y {Math.round(draft.y)}%
+          </span>
+        </div>
+      </div>
+    </Modal>
   );
-};
-
-export default ImageAdjuster;
+}

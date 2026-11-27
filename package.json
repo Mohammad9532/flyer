@@ -1,7 +1,8 @@
 {
-  "name": "supermarket-flyer-hub",
+  "name": "flyer-studio",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
+  "description": "Browser-based studio for supermarket price flyers, product grids and shelf talkers. Client-only: designs stay on the device.",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,8 +11,8 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "framer-motion": "^12.33.0",
-    "html2canvas": "^1.4.1",
+    "fflate": "^0.8.3",
+    "html-to-image": "^1.11.13",
     "lucide-react": "^0.563.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
@@ -19,8 +20,6 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",
-    "@types/react": "^19.2.5",
-    "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^5.1.1",
     "eslint": "^9.39.1",
     "eslint-plugin-react-hooks": "^7.0.1",
